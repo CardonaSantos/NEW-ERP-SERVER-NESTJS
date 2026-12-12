@@ -1,0 +1,19 @@
+/// ======================================================================
+/// NOVA ERP: esquema de base de datos
+///
+/// Una empresa por base de datos. El alcance de seguridad dentro de la BD
+/// es la sucursal: ninguna tabla lleva empresaId como filtro.
+///
+/// La lógica vive en los casos de uso de NestJS con transacciones Prisma.
+/// La BD solo aporta llaves, índices y restricciones (sin procedimientos).
+///
+/// ======================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
