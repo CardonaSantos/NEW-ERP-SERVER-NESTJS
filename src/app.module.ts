@@ -8,6 +8,7 @@ import { TransaccionModule } from './common/transaccion/transaccion.module';
 import { SaludController } from './salud/salud.controller';
 import { AutorizacionModule } from './common/autorizacion/autorizacion.module';
 import { AutenticacionModule } from './modules/plataforma/autenticacion/autenticacion.module';
+import { CatalogoModule } from './modules/catalogo/catalogo.module';
 import { PlataformaModule } from './modules/plataforma/plataforma.module';
 
 @Module({
@@ -25,6 +26,7 @@ import { PlataformaModule } from './modules/plataforma/plataforma.module';
     // Global: cadena de guards (token y sesión → límite → licencia → permiso).
     AutorizacionModule.forRoot({ imports: [AutenticacionModule] }),
     PlataformaModule,
+    CatalogoModule,
   ],
   controllers: [SaludController],
 })

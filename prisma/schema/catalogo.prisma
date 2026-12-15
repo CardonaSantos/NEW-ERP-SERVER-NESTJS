@@ -1,0 +1,566 @@
+/// ======================================================================
+/// CATÁLOGO: productos con variantes, clasificación, unidades, clientes y
+/// proveedores. Maestros de la empresa: ninguna tabla lleva sucursalId.
+///
+/// [11] Clasificación y unidades
+/// [12] Productos y variantes
+/// [13] Clientes
+/// [14] Proveedores
+///
+/// Todo lo que mueva stock o precio (kardex, listas de precio, líneas de
+/// venta) apunta a ProductoVariante, nunca a Producto. El precio, el costo
+/// y las existencias no viven aquí: son de Precios e Inventario.
+/// ======================================================================
+
+/// ======================================================================
+/// [11] CLASIFICACIÓN Y UNIDADES
+/// ======================================================================
+
+model Marca {
+  id     Int     @id @default(autoincrement())
+  nombre String  @unique
+  activa Boolean @default(true)
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  productos Producto[]
+}
+
+/// Árbol de categorías. El nombre es único entre hermanas; el índice parcial
+/// de las raíces (padreId nulo) lo agrega la migración.
+model Categoria {
+  id              Int     @id @default(autoincrement())
+  padreId         Int?
+  nombre          String
+  /// Para la URL de la tienda y la búsqueda.
+  slug            String  @unique
+  descripcion     String?
+  imagenArchivoId String?
+  orden           Int     @default(0)
+  activa          Boolean @default(true)
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  padre     Categoria?  @relation("CategoriaArbol", fields: [padreId], references: [id], onDelete: Restrict)
+  hijas     Categoria[] @relation("CategoriaArbol")
+  imagen    Archivo?    @relation("CategoriaImagen", fields: [imagenArchivoId], references: [id], onDelete: SetNull)
+  productos Producto[]
+
+  @@unique([padreId, nombre])
+  @@index([padreId])
+}
+
+/// Agrupaciones libres ("Temporada escolar", "Importado").
+model Etiqueta {
+  id     Int    @id @default(autoincrement())
+  nombre String @unique
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  productos ProductoEtiqueta[]
+}
+
+model ProductoEtiqueta {
+  productoId Int
+  etiquetaId Int
+
+  producto Producto @relation(fields: [productoId], references: [id], onDelete: Cascade)
+  etiqueta Etiqueta @relation(fields: [etiquetaId], references: [id], onDelete: Cascade)
+
+  @@id([productoId, etiquetaId])
+  @@index([etiquetaId])
+}
+
+/// Opción de variante: Talla, Color, Capacidad.
+model Atributo {
+  id     Int     @id @default(autoincrement())
+  nombre String  @unique
+  orden  Int     @default(0)
+  activo Boolean @default(true)
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  valores   AtributoValor[]
+  productos ProductoAtributo[]
+  variantes VarianteAtributoValor[]
+}
+
+model AtributoValor {
+  id          Int     @id @default(autoincrement())
+  atributoId  Int
+  valor       String
+  /// #RRGGBB para la muestra de color (CHECK en la migración).
+  codigoColor String?
+  orden       Int     @default(0)
+  activo      Boolean @default(true)
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  atributo  Atributo                @relation(fields: [atributoId], references: [id], onDelete: Restrict)
+  variantes VarianteAtributoValor[]
+
+  @@unique([atributoId, valor])
+  /// Llave de apoyo: VarianteAtributoValor apunta a (valor, atributo) para
+  /// que el valor siempre sea del atributo de su columna.
+  @@unique([id, atributoId])
+}
+
+/// Unidad de medida. `codigo` es el texto corto de la línea del DTE (UNI, CAJA, LB).
+model UnidadMedida {
+  id     Int     @id @default(autoincrement())
+  codigo String  @unique
+  nombre String
+  activa Boolean @default(true)
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  productosBase     Producto[]
+  productosUnidades ProductoUnidad[]
+  codigos           VarianteCodigo[]
+  componentes       ProductoComponente[]
+}
+
+/// ======================================================================
+/// [12] PRODUCTOS Y VARIANTES
+/// ======================================================================
+
+enum TipoProducto {
+  BIEN
+  SERVICIO
+  /// Combo: al venderlo se descuentan sus componentes.
+  KIT
+}
+
+enum TipoCodigo {
+  BARRAS
+  ALTERNO
+}
+
+/// Ficha comercial. No tiene precio ni stock: eso es de la variante.
+model Producto {
+  id           Int          @id @default(autoincrement())
+  nombre       String
+  descripcion  String?
+  tipo         TipoProducto @default(BIEN)
+  categoriaId  Int
+  marcaId      Int?
+  /// Unidad en que se lleva el stock.
+  unidadBaseId Int
+
+  /// Cada serie o lote nace con el kardex: los registra Inventario.
+  manejaSerie Boolean @default(false)
+  manejaLote  Boolean @default(false)
+
+  /// Puede aparecer en Ventas / puede comprarse en Compras.
+  seVende  Boolean @default(true)
+  seCompra Boolean @default(true)
+
+  garantiaDias Int?
+  /// La línea del DTE sale exenta de IVA.
+  exentoIva    Boolean @default(false)
+  slug         String? @unique
+
+  activo        Boolean   @default(true)
+  desactivadoEn DateTime?
+  creadoPorId   Int?
+  creadoEn      DateTime  @default(now())
+  actualizadoEn DateTime  @updatedAt
+
+  categoria  Categoria    @relation(fields: [categoriaId], references: [id], onDelete: Restrict)
+  marca      Marca?       @relation(fields: [marcaId], references: [id], onDelete: SetNull)
+  unidadBase UnidadMedida @relation(fields: [unidadBaseId], references: [id], onDelete: Restrict)
+  creadoPor  Usuario?     @relation("ProductoCreadoPor", fields: [creadoPorId], references: [id], onDelete: SetNull)
+
+  variantes   ProductoVariante[]
+  atributos   ProductoAtributo[]
+  unidades    ProductoUnidad[]
+  etiquetas   ProductoEtiqueta[]
+  imagenes    ProductoImagen[]
+  componentes ProductoComponente[] @relation("KitComponentes")
+
+  @@index([categoriaId])
+  @@index([marcaId])
+  @@index([nombre])
+  @@index([activo])
+}
+
+/// Lo que se vende y se cuenta. Un producto sin opciones tiene una sola
+/// variante predeterminada que la UI no muestra.
+model ProductoVariante {
+  id               Int     @id @default(autoincrement())
+  productoId       Int
+  sku              String  @unique
+  /// Combinación legible ("M / Negro"); nula en la predeterminada.
+  nombre           String?
+  esPredeterminada Boolean @default(false)
+
+  // Para envíos de la tienda.
+  pesoGramos Int?
+  largoCm    Decimal? @db.Decimal(8, 2)
+  anchoCm    Decimal? @db.Decimal(8, 2)
+  altoCm     Decimal? @db.Decimal(8, 2)
+
+  orden         Int       @default(0)
+  activa        Boolean   @default(true)
+  desactivadaEn DateTime?
+  creadoEn      DateTime  @default(now())
+  actualizadoEn DateTime  @updatedAt
+
+  producto Producto @relation(fields: [productoId], references: [id], onDelete: Cascade)
+
+  codigos          VarianteCodigo[]
+  atributosValores VarianteAtributoValor[]
+  imagenes         ProductoImagen[]
+  enKits           ProductoComponente[]
+  proveedores      ProveedorVariante[]
+
+  @@index([productoId])
+}
+
+/// Varios códigos por variante. `unidadId` cuando el código es de la caja o
+/// el fardo, para que el escáner traiga la unidad correcta.
+model VarianteCodigo {
+  id         Int        @id @default(autoincrement())
+  varianteId Int
+  codigo     String     @unique
+  tipo       TipoCodigo @default(BARRAS)
+  unidadId   Int?
+
+  creadoEn DateTime @default(now())
+
+  variante ProductoVariante @relation(fields: [varianteId], references: [id], onDelete: Cascade)
+  unidad   UnidadMedida?    @relation(fields: [unidadId], references: [id], onDelete: Restrict)
+
+  @@index([varianteId])
+}
+
+/// Qué atributos usa el producto: arma la matriz que genera las variantes.
+model ProductoAtributo {
+  productoId Int
+  atributoId Int
+  orden      Int @default(0)
+
+  producto Producto @relation(fields: [productoId], references: [id], onDelete: Cascade)
+  atributo Atributo @relation(fields: [atributoId], references: [id], onDelete: Restrict)
+
+  @@id([productoId, atributoId])
+  @@index([atributoId])
+}
+
+/// Un valor por atributo en cada variante.
+model VarianteAtributoValor {
+  varianteId      Int
+  atributoId      Int
+  atributoValorId Int
+
+  variante ProductoVariante @relation(fields: [varianteId], references: [id], onDelete: Cascade)
+  atributo Atributo         @relation(fields: [atributoId], references: [id], onDelete: Restrict)
+  valor    AtributoValor    @relation(fields: [atributoValorId, atributoId], references: [id, atributoId], onDelete: Restrict)
+
+  @@id([varianteId, atributoId])
+  @@index([atributoValorId])
+}
+
+/// Unidades de venta alternas (caja = 12 unidades base).
+model ProductoUnidad {
+  productoId Int
+  unidadId   Int
+  /// Cuántas unidades base trae esta unidad. Mayor que cero (CHECK).
+  factor     Decimal @db.Decimal(14, 4)
+
+  producto Producto     @relation(fields: [productoId], references: [id], onDelete: Cascade)
+  unidad   UnidadMedida @relation(fields: [unidadId], references: [id], onDelete: Restrict)
+
+  @@id([productoId, unidadId])
+}
+
+/// Galería ordenada. El binario va al bucket (Archivo). Que la variante sea
+/// del mismo producto lo revisa el caso de uso.
+model ProductoImagen {
+  id          Int     @id @default(autoincrement())
+  productoId  Int
+  varianteId  Int?
+  archivoId   String
+  orden       Int     @default(0)
+  esPrincipal Boolean @default(false)
+  altTexto    String?
+
+  creadoEn DateTime @default(now())
+
+  producto Producto          @relation(fields: [productoId], references: [id], onDelete: Cascade)
+  variante ProductoVariante? @relation(fields: [varianteId], references: [id], onDelete: Cascade)
+  archivo  Archivo           @relation("ProductoImagenArchivo", fields: [archivoId], references: [id], onDelete: Restrict)
+
+  @@unique([productoId, archivoId])
+  @@index([varianteId])
+}
+
+/// Componentes de un kit: al vender el kit, Inventario descuenta cada uno.
+model ProductoComponente {
+  kitProductoId        Int
+  componenteVarianteId Int
+  unidadId             Int?
+  /// Mayor que cero (CHECK).
+  cantidad             Decimal @db.Decimal(14, 4)
+
+  kit        Producto         @relation("KitComponentes", fields: [kitProductoId], references: [id], onDelete: Cascade)
+  componente ProductoVariante @relation(fields: [componenteVarianteId], references: [id], onDelete: Restrict)
+  unidad     UnidadMedida?    @relation(fields: [unidadId], references: [id], onDelete: Restrict)
+
+  @@id([kitProductoId, componenteVarianteId])
+  @@index([componenteVarianteId])
+}
+
+/// ======================================================================
+/// [13] CLIENTES
+/// ======================================================================
+
+enum TipoPersona {
+  INDIVIDUAL
+  JURIDICA
+}
+
+enum TipoDocumentoCliente {
+  NIT
+  /// DPI.
+  CUI
+  /// Pasaporte o documento extranjero.
+  EXT
+}
+
+/// Qué es un archivo adjunto de un cliente o un proveedor.
+enum TipoAdjunto {
+  DOCUMENTO_IDENTIDAD
+  CONTRATO
+  CONSTANCIA_FISCAL
+  FOTO
+  OTRO
+}
+
+model GrupoCliente {
+  id          Int     @id @default(autoincrement())
+  nombre      String  @unique
+  descripcion String?
+  activo      Boolean @default(true)
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  clientes Cliente[]
+}
+
+/// `nombre` es el que reporta la SAT y va al DTE. Sin documento fiscal se
+/// factura como consumidor final.
+model Cliente {
+  id                Int         @id @default(autoincrement())
+  tipoPersona       TipoPersona @default(INDIVIDUAL)
+  nombre            String
+  nombreComercial   String?
+  correo            String?
+  telefono          String?
+  grupoClienteId    Int?
+  /// Agente de retención de IVA: cambia cómo se factura y se cobra.
+  esAgenteRetenedor Boolean     @default(false)
+  notas             String?
+
+  activo        Boolean   @default(true)
+  desactivadoEn DateTime?
+  creadoPorId   Int?
+  creadoEn      DateTime  @default(now())
+  actualizadoEn DateTime  @updatedAt
+
+  grupo     GrupoCliente? @relation(fields: [grupoClienteId], references: [id], onDelete: SetNull)
+  creadoPor Usuario?      @relation("ClienteCreadoPor", fields: [creadoPorId], references: [id], onDelete: SetNull)
+
+  documentos  ClienteDocumento[]
+  contactos   ClienteContacto[]
+  direcciones ClienteDireccion[]
+  archivos    ClienteArchivo[]
+
+  @@index([nombre])
+  @@index([grupoClienteId])
+  @@index([activo])
+}
+
+/// El NIT o el DPI no se repite entre clientes aunque un cliente tenga los dos.
+/// Un solo documento fiscal por cliente (índice parcial en la migración).
+model ClienteDocumento {
+  id        Int                  @id @default(autoincrement())
+  clienteId Int
+  tipo      TipoDocumentoCliente
+  /// NIT sin guiones y en mayúsculas.
+  numero    String
+  esFiscal  Boolean              @default(false)
+
+  creadoEn DateTime @default(now())
+
+  cliente Cliente @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+
+  @@unique([tipo, numero])
+  @@index([clienteId])
+}
+
+model ClienteContacto {
+  id          Int     @id @default(autoincrement())
+  clienteId   Int
+  nombre      String
+  puesto      String?
+  telefono    String?
+  correo      String?
+  esPrincipal Boolean @default(false)
+
+  cliente Cliente @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+
+  @@index([clienteId])
+}
+
+/// La principal va al DTE. Coordenadas para Cobranza y entregas.
+model ClienteDireccion {
+  id             Int      @id @default(autoincrement())
+  clienteId      Int
+  alias          String?
+  direccion      String
+  departamentoId Int?
+  municipioId    Int?
+  referencia     String?
+  latitud        Decimal? @db.Decimal(9, 6)
+  longitud       Decimal? @db.Decimal(9, 6)
+  esPrincipal    Boolean  @default(false)
+
+  cliente      Cliente       @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  departamento Departamento? @relation(fields: [departamentoId], references: [id], onDelete: Restrict)
+  municipio    Municipio?    @relation(fields: [municipioId], references: [id], onDelete: Restrict)
+
+  @@index([clienteId])
+}
+
+/// DPI, contrato, constancia o foto del cliente. El binario va al bucket.
+model ClienteArchivo {
+  id          Int         @id @default(autoincrement())
+  clienteId   Int
+  archivoId   String      @unique
+  tipo        TipoAdjunto @default(OTRO)
+  descripcion String?
+  creadoEn    DateTime    @default(now())
+
+  cliente Cliente @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  archivo Archivo @relation("ClienteArchivoArchivo", fields: [archivoId], references: [id], onDelete: Restrict)
+
+  @@index([clienteId])
+}
+
+/// ======================================================================
+/// [14] PROVEEDORES
+/// ======================================================================
+
+enum TipoCuentaBancaria {
+  MONETARIA
+  AHORRO
+}
+
+enum MonedaCuenta {
+  GTQ
+  USD
+}
+
+/// Local: NIT obligatorio. Extranjero: país e identificación tributaria
+/// externa, sin NIT (CHECK en la migración).
+model Proveedor {
+  id                  Int     @id @default(autoincrement())
+  nit                 String? @unique
+  razonSocial         String
+  nombreComercial     String?
+  esExtranjero        Boolean @default(false)
+  pais                String?
+  idTributarioExterno String?
+  afiliacionIvaCodigo String?
+  regimenIsrCodigo    String?
+  correo              String?
+  telefono            String?
+  direccion           String?
+
+  activo        Boolean   @default(true)
+  desactivadoEn DateTime?
+  creadoPorId   Int?
+  creadoEn      DateTime  @default(now())
+  actualizadoEn DateTime  @updatedAt
+
+  afiliacionIva AfiliacionIva? @relation(fields: [afiliacionIvaCodigo], references: [codigo], onDelete: Restrict)
+  regimenIsr    RegimenIsr?    @relation(fields: [regimenIsrCodigo], references: [codigo], onDelete: Restrict)
+  creadoPor     Usuario?       @relation("ProveedorCreadoPor", fields: [creadoPorId], references: [id], onDelete: SetNull)
+
+  contactos ProveedorContacto[]
+  variantes ProveedorVariante[]
+  archivos  ProveedorArchivo[]
+  cuentas   ProveedorCuentaBancaria[]
+
+  @@index([razonSocial])
+  @@index([activo])
+}
+
+model ProveedorContacto {
+  id          Int     @id @default(autoincrement())
+  proveedorId Int
+  nombre      String
+  puesto      String?
+  telefono    String?
+  correo      String?
+  esPrincipal Boolean @default(false)
+
+  proveedor Proveedor @relation(fields: [proveedorId], references: [id], onDelete: Cascade)
+
+  @@index([proveedorId])
+}
+
+/// Qué surte cada proveedor y con qué código lo pide. El costo lo lleva Compras.
+model ProveedorVariante {
+  proveedorId     Int
+  varianteId      Int
+  codigoProveedor String?
+  esPrincipal     Boolean @default(false)
+
+  proveedor Proveedor        @relation(fields: [proveedorId], references: [id], onDelete: Cascade)
+  variante  ProductoVariante @relation(fields: [varianteId], references: [id], onDelete: Cascade)
+
+  @@id([proveedorId, varianteId])
+  @@index([varianteId])
+}
+
+/// Constancia fiscal, contrato u otro documento del proveedor.
+model ProveedorArchivo {
+  id          Int         @id @default(autoincrement())
+  proveedorId Int
+  archivoId   String      @unique
+  tipo        TipoAdjunto @default(OTRO)
+  descripcion String?
+  creadoEn    DateTime    @default(now())
+
+  proveedor Proveedor @relation(fields: [proveedorId], references: [id], onDelete: Cascade)
+  archivo   Archivo   @relation("ProveedorArchivoArchivo", fields: [archivoId], references: [id], onDelete: Restrict)
+
+  @@index([proveedorId])
+}
+
+/// Para que Compras y Tesorería paguen por transferencia sin teclear la
+/// cuenta. El banco es texto libre: el catálogo de bancos es de Tesorería.
+model ProveedorCuentaBancaria {
+  id          Int                @id @default(autoincrement())
+  proveedorId Int
+  banco       String
+  numero      String
+  tipo        TipoCuentaBancaria @default(MONETARIA)
+  moneda      MonedaCuenta       @default(GTQ)
+  titular     String?
+  esPrincipal Boolean            @default(false)
+  activa      Boolean            @default(true)
+
+  proveedor Proveedor @relation(fields: [proveedorId], references: [id], onDelete: Cascade)
+
+  @@unique([proveedorId, banco, numero])
+}

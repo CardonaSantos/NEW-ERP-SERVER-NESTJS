@@ -1,6 +1,6 @@
 # Esquema de Plataforma (auth, perfil y archivos)
 
-Diseño aprobado por el dueño el 12-dic-2026. Fuente: `prisma/schema.prisma`,
+Diseño aprobado por el dueño el 12-dic-2026. Fuente: `prisma/schema/plataforma.prisma`,
 migración única `20261215000000_plataforma_inicial`.
 
 | Sección | Tablas |
