@@ -16,6 +16,7 @@ import { CambiarEstadoVarianteUseCase } from './application/use-cases/cambiar-es
 import { CrearVarianteUseCase } from './application/use-cases/crear-variante.use-case';
 import { CrearProductoUseCase } from './application/use-cases/crear-producto.use-case';
 import { ListarProductoUseCase } from './application/use-cases/listar-productos.use-case';
+import { ListarOpcionesProductoUseCase } from './application/use-cases/listar-opciones-producto.use-case';
 import { ObtenerProductoUseCase } from './application/use-cases/obtener-producto.use-case';
 import { PRODUCTO_REPOSITORY } from './domain/ports/producto-repository.port';
 import { PRODUCTO_VARIANTE_REPOSITORY } from './domain/ports/producto-variante-repository.port';
@@ -33,6 +34,7 @@ import { PRODUCTO } from './public/producto.facade.port';
     // Casos de uso
     ListarProductoUseCase,
     ObtenerProductoUseCase,
+    ListarOpcionesProductoUseCase,
     CrearProductoUseCase,
     ActualizarProductoUseCase,
     ComprobarProductoDisponiblesUseCase,

@@ -6,12 +6,20 @@ import {
   crearResultadoPaginado,
   ResultadoPaginado,
 } from 'src/common/hexagonal/paginacion';
+import {
+  contiene,
+  idExacto,
+  LIMITE_OPCIONES,
+  terminosDeBusqueda,
+} from 'src/common/hexagonal/busqueda';
 import { PrismaTransaccional } from 'src/common/transaccion/prisma-transaccional.service';
 
 import {
   ProductoDetalle,
   ProductoFiltros,
+  ProductoOpcion,
   ProductoResumen,
+  VarianteOpcion,
 } from '../../application/queries/producto.read-model';
 import { ProductoQueryPort } from '../../application/queries/producto-query.port';
 import { OrdenProducto } from '../../domain/enums/orden-producto.enum';
@@ -25,6 +33,8 @@ const ORDEN: Record<
   [OrdenProducto.NOMBRE]: (dir) => ({ nombre: dir }),
   [OrdenProducto.CREADO_EN]: (dir) => ({ creadoEn: dir }),
 };
+
+const NOMBRADO = { select: { id: true, nombre: true } } as const;
 
 const SELECT = {
   id: true,
@@ -46,10 +56,20 @@ const SELECT = {
   creadoPorId: true,
   creadoEn: true,
   actualizadoEn: true,
+  categoria: NOMBRADO,
+  marca: NOMBRADO,
+  unidadBase: { select: { id: true, codigo: true, nombre: true } },
+  variantes: {
+    where: { esPredeterminada: true },
+    take: 1,
+    select: { sku: true },
+  },
+  _count: { select: { variantes: true } },
 } satisfies Prisma.ProductoSelect;
 
 const SELECT_DETALLE = {
   ...SELECT,
+  creadoPor: NOMBRADO,
   variantes: {
     orderBy: [{ esPredeterminada: 'desc' }, { orden: 'asc' }, { id: 'asc' }],
     select: {
@@ -73,17 +93,27 @@ const SELECT_DETALLE = {
 
 const aResumen = (
   f: Prisma.ProductoGetPayload<{ select: typeof SELECT }>,
-): ProductoResumen => ({
-  ...f,
-  tipo: TIPOPRODUCTO_DOMINIO[f.tipo],
-});
+): ProductoResumen => {
+  const { variantes, _count, ...base } = f;
+  return {
+    ...base,
+    tipo: TIPOPRODUCTO_DOMINIO[f.tipo],
+    skuPrincipal: variantes[0]?.sku ?? null,
+    totalVariantes: _count.variantes,
+  };
+};
 
 const aDetalle = (
   f: Prisma.ProductoGetPayload<{ select: typeof SELECT_DETALLE }>,
 ): ProductoDetalle => {
-  const { variantes, ...base } = f;
+  const { variantes, creadoPor, ...base } = f;
+  const predeterminada = variantes.find((v) => v.esPredeterminada);
   return {
-    ...aResumen(base),
+    ...aResumen({
+      ...base,
+      variantes: predeterminada ? [{ sku: predeterminada.sku }] : [],
+    }),
+    creadoPor,
     variantes: variantes.map((v) => ({
       ...v,
       largoCm: v.largoCm?.toNumber() ?? null,
@@ -122,6 +152,109 @@ export class ProductoPrismaQuery implements ProductoQueryPort {
     return crearResultadoPaginado(filas.map(aResumen), total, filtros);
   }
 
+  async findOpciones(search: string | null): Promise<ProductoOpcion[]> {
+    const filas = await this.transaccional.cliente.producto.findMany({
+      where: { activo: true, AND: this.porTerminos(search) },
+      orderBy: [{ nombre: 'asc' }, { id: 'asc' }],
+      take: LIMITE_OPCIONES,
+      select: {
+        id: true,
+        nombre: true,
+        variantes: {
+          where: { esPredeterminada: true },
+          take: 1,
+          select: { sku: true },
+        },
+      },
+    });
+    return filas.map((f) => ({
+      id: f.id,
+      nombre: f.nombre,
+      skuPrincipal: f.variantes[0]?.sku ?? null,
+    }));
+  }
+
+  async findVarianteOpciones(
+    search: string | null,
+    soloVendibles: boolean | null,
+    soloComprables: boolean | null,
+  ): Promise<VarianteOpcion[]> {
+    const filas = await this.transaccional.cliente.productoVariante.findMany({
+      where: {
+        activa: true,
+        producto: {
+          activo: true,
+          ...(soloVendibles ? { seVende: true } : {}),
+          ...(soloComprables ? { seCompra: true } : {}),
+        },
+        AND: terminosDeBusqueda(search).map((t) => ({
+          OR: [
+            { sku: contiene(t) },
+            { nombre: contiene(t) },
+            { producto: { nombre: contiene(t) } },
+            { codigos: { some: { codigo: contiene(t) } } },
+          ],
+        })),
+      },
+      orderBy: [
+        { producto: { nombre: 'asc' } },
+        { orden: 'asc' },
+        { id: 'asc' },
+      ],
+      take: LIMITE_OPCIONES,
+      select: {
+        id: true,
+        productoId: true,
+        sku: true,
+        nombre: true,
+        esPredeterminada: true,
+        producto: {
+          select: {
+            nombre: true,
+            unidadBase: { select: { id: true, codigo: true } },
+          },
+        },
+        codigos: {
+          where: { tipo: 'BARRAS' },
+          orderBy: { id: 'asc' },
+          take: 1,
+          select: { codigo: true },
+        },
+      },
+    });
+    return filas.map((f) => ({
+      varianteId: f.id,
+      productoId: f.productoId,
+      sku: f.sku,
+      nombre: f.nombre
+        ? `${f.producto.nombre} — ${f.nombre}`
+        : f.producto.nombre,
+      esPredeterminada: f.esPredeterminada,
+      unidadBase: f.producto.unidadBase,
+      codigoBarras: f.codigos[0]?.codigo ?? null,
+    }));
+  }
+
+  /** Cada palabra buscada debe aparecer en el nombre, en un SKU o en un código. */
+  private porTerminos(search: string | null): Prisma.ProductoWhereInput[] {
+    return terminosDeBusqueda(search).map((t) => ({
+      OR: [
+        { nombre: contiene(t) },
+        {
+          variantes: {
+            some: {
+              OR: [
+                { sku: contiene(t) },
+                { codigos: { some: { codigo: contiene(t) } } },
+              ],
+            },
+          },
+        },
+        ...idExacto(t),
+      ],
+    }));
+  }
+
   async findDetail(id: number): Promise<ProductoDetalle | null> {
     const fila = await this.transaccional.cliente.producto.findUnique({
       where: { id },
@@ -142,30 +275,7 @@ export class ProductoPrismaQuery implements ProductoQueryPort {
       ...(f.categoriaId !== null ? { categoriaId: f.categoriaId } : {}),
       ...(f.marcaId !== null ? { marcaId: f.marcaId } : {}),
       ...(f.tipo !== null ? { tipo: f.tipo as TipoProductoPrisma } : {}),
-      // Por nombre, por SKU o por cualquier código de barras de sus variantes.
-      ...(f.search
-        ? {
-            OR: [
-              { nombre: { contains: f.search, mode: 'insensitive' } },
-              {
-                variantes: {
-                  some: {
-                    OR: [
-                      { sku: { contains: f.search, mode: 'insensitive' } },
-                      {
-                        codigos: {
-                          some: {
-                            codigo: { contains: f.search, mode: 'insensitive' },
-                          },
-                        },
-                      },
-                    ],
-                  },
-                },
-              },
-            ],
-          }
-        : {}),
+      AND: this.porTerminos(f.search),
     };
   }
 }

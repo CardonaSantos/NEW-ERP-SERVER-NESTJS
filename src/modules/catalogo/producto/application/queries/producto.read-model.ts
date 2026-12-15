@@ -14,14 +14,24 @@ export type ProductoFiltros = Paginacion & {
   sortDir: DireccionOrden;
 };
 
+export type NombradoLectura = { id: number; nombre: string };
+
+export type UnidadLectura = { id: number; codigo: string; nombre: string };
+
 export type ProductoResumen = {
   id: number;
   nombre: string;
   descripcion: string | null;
   tipo: TipoProducto;
   categoriaId: number;
+  categoria: NombradoLectura;
   marcaId: number | null;
+  marca: NombradoLectura | null;
   unidadBaseId: number;
+  unidadBase: UnidadLectura;
+  /** SKU de la variante predeterminada. */
+  skuPrincipal: string | null;
+  totalVariantes: number;
   manejaSerie: boolean;
   manejaLote: boolean;
   seVende: boolean;
@@ -57,5 +67,25 @@ export type VarianteLectura = {
 };
 
 export type ProductoDetalle = ProductoResumen & {
+  creadoPor: NombradoLectura | null;
   variantes: VarianteLectura[];
+};
+
+/** Un producto en un select. */
+export type ProductoOpcion = {
+  id: number;
+  nombre: string;
+  skuPrincipal: string | null;
+};
+
+/** Una variante en un select o buscador (ventas, compras, ajustes). */
+export type VarianteOpcion = {
+  varianteId: number;
+  productoId: number;
+  sku: string;
+  /** "Producto" o "Producto — variante". */
+  nombre: string;
+  esPredeterminada: boolean;
+  unidadBase: { id: number; codigo: string };
+  codigoBarras: string | null;
 };

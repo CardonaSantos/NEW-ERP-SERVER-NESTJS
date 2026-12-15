@@ -28,10 +28,15 @@ import { ActualizarProductoUseCase } from '../../application/use-cases/actualiza
 import { CambiarEstadoProductoUseCase } from '../../application/use-cases/cambiar-estado-producto.use-case';
 import { CrearProductoUseCase } from '../../application/use-cases/crear-producto.use-case';
 import { ListarProductoUseCase } from '../../application/use-cases/listar-productos.use-case';
+import { ListarOpcionesProductoUseCase } from '../../application/use-cases/listar-opciones-producto.use-case';
 import { ObtenerProductoUseCase } from '../../application/use-cases/obtener-producto.use-case';
 import { ActualizarProductoDto } from '../dto/actualizar-producto.dto';
 import { CrearProductoDto } from '../dto/crear-producto.dto';
-import { ListarProductoQueryDto } from '../dto/listar-productos-query.dto';
+import {
+  ListarProductoQueryDto,
+  OpcionesProductoQueryDto,
+  OpcionesVarianteQueryDto,
+} from '../dto/listar-productos-query.dto';
 import {
   ProductoDetalleResponseDto,
   ProductoResponseDto,
@@ -47,6 +52,7 @@ export class ProductoController {
     private readonly crearProducto: CrearProductoUseCase,
     private readonly actualizarProducto: ActualizarProductoUseCase,
     private readonly cambiarEstado: CambiarEstadoProductoUseCase,
+    private readonly opciones: ListarOpcionesProductoUseCase,
   ) {}
 
   @Get()
@@ -58,6 +64,20 @@ export class ProductoController {
       await this.listarProducto.execute(query),
       ProductoPresenter.resumen,
     );
+  }
+
+  /** Productos activos para un select. */
+  @Get('opciones')
+  @Requiere(PERMISOS_CATALOGO.PRODUCTO_VER)
+  opcionesProducto(@Query() query: OpcionesProductoQueryDto) {
+    return this.opciones.productos(query);
+  }
+
+  /** Buscador de variantes (nombre, SKU o código de barras) para ventas, compras y ajustes. */
+  @Get('variantes/opciones')
+  @Requiere(PERMISOS_CATALOGO.PRODUCTO_VER)
+  opcionesVariante(@Query() query: OpcionesVarianteQueryDto) {
+    return this.opciones.variantes(query);
   }
 
   @Get(':productoId')

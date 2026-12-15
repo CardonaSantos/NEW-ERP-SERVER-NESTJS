@@ -15,8 +15,13 @@ export class ProductoPresenter {
       descripcion: d.descripcion,
       tipo: d.tipo,
       categoriaId: d.categoriaId,
+      categoria: { ...d.categoria },
       marcaId: d.marcaId,
+      marca: d.marca ? { ...d.marca } : null,
       unidadBaseId: d.unidadBaseId,
+      unidadBase: { ...d.unidadBase },
+      skuPrincipal: d.skuPrincipal,
+      totalVariantes: d.totalVariantes,
       manejaSerie: d.manejaSerie,
       manejaLote: d.manejaLote,
       seVende: d.seVende,
@@ -35,6 +40,7 @@ export class ProductoPresenter {
   static detalle(d: ProductoDetalle): ProductoDetalleResponseDto {
     return {
       ...ProductoPresenter.resumen(d),
+      creadoPor: d.creadoPor ? { ...d.creadoPor } : null,
       variantes: d.variantes.map((v) => ({
         ...v,
         codigos: v.codigos.map((c) => ({ ...c })),

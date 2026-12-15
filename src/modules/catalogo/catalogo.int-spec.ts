@@ -7,6 +7,7 @@ import {
   VarianteSkuDuplicadoError,
 } from './producto/domain/errors/producto-variante.errors';
 import { ProductoVariantePrismaRepository } from './producto/infra/prisma/producto-variante-prisma.repository';
+import { ProductoPrismaQuery } from './producto/infra/prisma/producto-prisma.query';
 import { CategoriaEntity } from './categoria/domain/entities/categoria.entity';
 import {
   CategoriaNombreDuplicadoError,
@@ -28,6 +29,7 @@ const prisma = new PrismaService();
 const transaccional = new PrismaTransaccional(prisma);
 const variantes = new ProductoVariantePrismaRepository(transaccional);
 const categorias = new CategoriaPrismaRepository(transaccional);
+const consultasProducto = new ProductoPrismaQuery(transaccional);
 const AHORA = new Date();
 
 async function enTransaccion(prueba: () => Promise<void>): Promise<void> {
@@ -99,6 +101,90 @@ describe('Catálogo contra Postgres', () => {
         await expect(
           variantes.create(variante(p.id, { esPredeterminada: true })),
         ).rejects.toThrow();
+      }));
+  });
+
+  describe('Consultas de producto', () => {
+    const filtros = {
+      page: 1,
+      limit: 10,
+      search: null,
+      activo: null,
+      categoriaId: null,
+      marcaId: null,
+      tipo: null,
+      sortBy: 'nombre',
+      sortDir: 'asc',
+    } as unknown as Parameters<typeof consultasProducto.findMany>[0];
+
+    it('el detalle trae categoría, unidad, SKU y variantes ya resueltos', () =>
+      enTransaccion(async () => {
+        const p = await producto();
+        await variantes.create(
+          variante(p.id, {
+            sku: 'DET-1',
+            esPredeterminada: true,
+            codigos: [{ codigo: '7777' }],
+          }),
+        );
+
+        const d = (await consultasProducto.findDetail(p.id))!;
+
+        expect(d.categoria.id).toBe(p.categoriaId);
+        expect(d.unidadBase.codigo).toBeTruthy();
+        expect(d.skuPrincipal).toBe('DET-1');
+        expect(d.totalVariantes).toBe(1);
+        expect(d.variantes[0].codigos[0].codigo).toBe('7777');
+      }));
+
+    it('el listado busca por varias palabras, SKU o código', () =>
+      enTransaccion(async () => {
+        const tag = sufijo();
+        const p = await producto({ nombre: `Martillo de uña ${tag}` });
+        await variantes.create(
+          variante(p.id, {
+            sku: `MAR-${tag}`,
+            esPredeterminada: true,
+            codigos: [{ codigo: `BAR${tag}` }],
+          }),
+        );
+
+        for (const search of [
+          `uña martillo ${tag}`,
+          `MAR-${tag}`,
+          `bar${tag}`,
+        ]) {
+          const r = await consultasProducto.findMany({ ...filtros, search });
+          expect(r.items.map((x) => x.id)).toEqual([p.id]);
+        }
+        const nada = await consultasProducto.findMany({
+          ...filtros,
+          search: `martillo zzz${tag}`,
+        });
+        expect(nada.items).toEqual([]);
+      }));
+
+    it('las opciones de variante traen nombre compuesto y código de barras', () =>
+      enTransaccion(async () => {
+        const tag = sufijo();
+        const p = await producto({ nombre: `Camisa ${tag}` });
+        await variantes.create(
+          variante(p.id, {
+            sku: `CAM-M-${tag}`,
+            nombre: 'M / Negro',
+            codigos: [{ codigo: `C${tag}` }],
+          }),
+        );
+
+        const [o] = await consultasProducto.findVarianteOpciones(
+          `camisa ${tag}`,
+          null,
+          null,
+        );
+
+        expect(o.nombre).toBe(`Camisa ${tag} — M / Negro`);
+        expect(o.codigoBarras).toBe(`C${tag}`);
+        expect(o.unidadBase.codigo).toBeTruthy();
       }));
   });
 
