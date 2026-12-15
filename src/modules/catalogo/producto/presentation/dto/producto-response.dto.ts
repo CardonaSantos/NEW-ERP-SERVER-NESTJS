@@ -1,3 +1,4 @@
+import { ArchivoVista } from '../../../archivo-vista';
 import { TipoCodigo } from '../../domain/enums/tipo-codigo.enum';
 import { TipoProducto } from '../../domain/enums/tipo-producto.enum';
 export class NombradoResponseDto {
@@ -36,6 +37,18 @@ export class ProductoResponseDto {
   creadoPorId!: number | null;
   creadoEn!: string;
   actualizadoEn!: string;
+  /** Foto para tablas y tarjetas; null si el producto no tiene. */
+  imagenPrincipal!: ArchivoVista | null;
+}
+
+export class ImagenProductoResponseDto {
+  id!: number;
+  archivoId!: string;
+  varianteId!: number | null;
+  orden!: number;
+  esPrincipal!: boolean;
+  altTexto!: string | null;
+  archivo!: ArchivoVista | null;
 }
 
 export class VarianteCodigoResponseDto {
@@ -89,6 +102,7 @@ export class VarianteResponseDto {
 
 export class ProductoDetalleResponseDto extends ProductoResponseDto {
   creadoPor!: NombradoResponseDto | null;
+  imagenes!: ImagenProductoResponseDto[];
   etiquetas!: NombradoResponseDto[];
   unidadesAlternas!: UnidadAlternaResponseDto[];
   atributos!: AtributoDelProductoResponseDto[];

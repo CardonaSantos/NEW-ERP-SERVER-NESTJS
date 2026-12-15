@@ -64,12 +64,28 @@ const SELECT = {
     take: 1,
     select: { sku: true },
   },
+  imagenes: {
+    where: { esPrincipal: true },
+    take: 1,
+    select: { archivoId: true },
+  },
   _count: { select: { variantes: true } },
 } satisfies Prisma.ProductoSelect;
 
 const SELECT_DETALLE = {
   ...SELECT,
   creadoPor: NOMBRADO,
+  imagenes: {
+    orderBy: [{ orden: 'asc' }, { id: 'asc' }],
+    select: {
+      id: true,
+      archivoId: true,
+      varianteId: true,
+      orden: true,
+      esPrincipal: true,
+      altTexto: true,
+    },
+  },
   etiquetas: {
     orderBy: { etiqueta: { nombre: 'asc' } },
     select: { etiqueta: { select: { id: true, nombre: true } } },
@@ -135,9 +151,10 @@ const SELECT_DETALLE = {
 const aResumen = (
   f: Prisma.ProductoGetPayload<{ select: typeof SELECT }>,
 ): ProductoResumen => {
-  const { variantes, _count, ...base } = f;
+  const { variantes, _count, imagenes, ...base } = f;
   return {
     ...base,
+    imagenPrincipalArchivoId: imagenes[0]?.archivoId ?? null,
     tipo: TIPOPRODUCTO_DOMINIO[f.tipo],
     skuPrincipal: variantes[0]?.sku ?? null,
     totalVariantes: _count.variantes,
@@ -154,6 +171,7 @@ const aDetalle = (
     unidades,
     atributos,
     componentes,
+    imagenes,
     ...base
   } = f;
   const predeterminada = variantes.find((v) => v.esPredeterminada);
@@ -161,7 +179,9 @@ const aDetalle = (
     ...aResumen({
       ...base,
       variantes: predeterminada ? [{ sku: predeterminada.sku }] : [],
+      imagenes: imagenes.filter((i) => i.esPrincipal).slice(0, 1),
     }),
+    imagenes,
     creadoPor,
     etiquetas: etiquetas.map((e) => e.etiqueta),
     unidadesAlternas: unidades.map((u) => ({

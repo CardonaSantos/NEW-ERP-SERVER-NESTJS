@@ -19,6 +19,7 @@ export type CategoriaDetalle = {
   padre: { id: number; nombre: string } | null;
   totalHijas: number;
   totalProductos: number;
+  imagenArchivoId: string | null;
   nombre: string;
   slug: string;
   descripcion: string | null;

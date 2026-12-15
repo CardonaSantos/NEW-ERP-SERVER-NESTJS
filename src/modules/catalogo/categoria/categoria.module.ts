@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 
+import { ArchivoModule } from 'src/modules/plataforma/archivo/archivo.module';
+import { CambiarImagenCategoriaUseCase } from './application/use-cases/cambiar-imagen-categoria.use-case';
 import { AuditoriaModule } from 'src/modules/plataforma/auditoria/auditoria.module';
 
 import { CategoriaFacade } from './application/facade/categoria.facade';
@@ -19,12 +21,13 @@ import { CategoriaController } from './presentation/http/categoria.controller';
 import { CATEGORIA } from './public/categoria.facade.port';
 
 @Module({
-  imports: [AuditoriaModule],
+  imports: [ArchivoModule, AuditoriaModule],
   controllers: [CategoriaController],
   providers: [
     // Casos de uso
     ListarCategoriaUseCase,
     ObtenerCategoriaUseCase,
+    CambiarImagenCategoriaUseCase,
     ObtenerArbolCategoriasUseCase,
     ListarOpcionesCategoriaUseCase,
     CrearCategoriaUseCase,

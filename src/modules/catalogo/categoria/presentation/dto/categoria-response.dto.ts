@@ -1,4 +1,8 @@
+import { ArchivoVista } from '../../../archivo-vista';
+
 export class CategoriaResponseDto {
+  /** Imagen de la categoría; null si no tiene. */
+  imagen!: ArchivoVista | null;
   id!: number;
   padreId!: number | null;
   padre!: { id: number; nombre: string } | null;

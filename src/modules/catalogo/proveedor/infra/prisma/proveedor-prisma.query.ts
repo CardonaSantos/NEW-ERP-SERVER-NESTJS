@@ -1,3 +1,4 @@
+import { TipoAdjunto } from '../../domain/enums/tipo-adjunto.enum';
 import { Injectable } from '@nestjs/common';
 import {
   MonedaCuenta as MonedaCuentaPrisma,
@@ -78,6 +79,16 @@ const MONEDA_DOMINIO: Record<MonedaCuentaPrisma, MonedaCuenta> = {
 const SELECT_DETALLE = {
   ...SELECT,
   creadoPor: { select: { id: true, nombre: true } },
+  archivos: {
+    orderBy: { id: 'asc' },
+    select: {
+      id: true,
+      archivoId: true,
+      tipo: true,
+      descripcion: true,
+      creadoEn: true,
+    },
+  },
   variantes: {
     orderBy: { varianteId: 'asc' },
     select: {
@@ -130,7 +141,7 @@ const aResumen = (
 const aDetalle = (
   f: Prisma.ProveedorGetPayload<{ select: typeof SELECT_DETALLE }>,
 ): ProveedorDetalle => {
-  const { contactos, cuentas, creadoPor, variantes, ...base } = f;
+  const { contactos, cuentas, creadoPor, variantes, archivos, ...base } = f;
   const principal = contactos.find((c) => c.esPrincipal);
   return {
     ...aResumen({
@@ -146,6 +157,7 @@ const aDetalle = (
         : [],
     }),
     creadoPor,
+    archivos: archivos.map((a) => ({ ...a, tipo: TipoAdjunto[a.tipo] })),
     variantes: variantes.map((v) => ({
       varianteId: v.variante.id,
       productoId: v.variante.productoId,

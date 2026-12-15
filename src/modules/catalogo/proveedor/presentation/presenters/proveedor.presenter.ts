@@ -1,7 +1,5 @@
-import {
-  ProveedorDetalle,
-  ProveedorResumen,
-} from '../../application/queries/proveedor.read-model';
+import { ProveedorDetalleVista } from '../../application/queries/proveedor-vista';
+import { ProveedorResumen } from '../../application/queries/proveedor.read-model';
 import {
   ProveedorDetalleResponseDto,
   ProveedorResponseDto,
@@ -35,9 +33,10 @@ export class ProveedorPresenter {
     };
   }
 
-  static detalle(d: ProveedorDetalle): ProveedorDetalleResponseDto {
+  static detalle(d: ProveedorDetalleVista): ProveedorDetalleResponseDto {
     return {
       ...ProveedorPresenter.resumen(d),
+      archivos: d.archivos.map((a) => ({ ...a })),
       creadoPor: d.creadoPor ? { ...d.creadoPor } : null,
       variantes: d.variantes.map((x) => ({ ...x })),
       contactos: d.contactos.map((x) => ({ ...x })),

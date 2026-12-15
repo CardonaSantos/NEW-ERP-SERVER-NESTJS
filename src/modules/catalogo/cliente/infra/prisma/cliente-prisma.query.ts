@@ -1,3 +1,4 @@
+import { TipoAdjunto } from '../../domain/enums/tipo-adjunto.enum';
 import { Injectable } from '@nestjs/common';
 import {
   Prisma,
@@ -77,6 +78,16 @@ const TIPODOC_DOMINIO: Record<
 const SELECT_DETALLE = {
   ...SELECT,
   creadoPor: { select: { id: true, nombre: true } },
+  archivos: {
+    orderBy: { id: 'asc' },
+    select: {
+      id: true,
+      archivoId: true,
+      tipo: true,
+      descripcion: true,
+      creadoEn: true,
+    },
+  },
   documentos: {
     orderBy: { id: 'asc' },
     select: { id: true, tipo: true, numero: true, esFiscal: true },
@@ -130,7 +141,8 @@ const aResumen = (
 const aDetalle = (
   f: Prisma.ClienteGetPayload<{ select: typeof SELECT_DETALLE }>,
 ): ClienteDetalle => {
-  const { documentos, contactos, direcciones, creadoPor, ...base } = f;
+  const { documentos, contactos, direcciones, creadoPor, archivos, ...base } =
+    f;
   const fiscal = documentos.find((d) => d.esFiscal);
   const principal = contactos.find((c) => c.esPrincipal);
   return {
@@ -148,6 +160,7 @@ const aDetalle = (
         : [],
     }),
     creadoPor,
+    archivos: archivos.map((a) => ({ ...a, tipo: TipoAdjunto[a.tipo] })),
     documentos: documentos.map((d) => ({
       ...d,
       tipo: TIPODOC_DOMINIO[d.tipo],

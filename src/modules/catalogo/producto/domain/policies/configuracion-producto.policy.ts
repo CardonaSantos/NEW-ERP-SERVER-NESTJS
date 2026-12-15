@@ -166,3 +166,46 @@ export function fragmentoDeSku(texto: string): string {
     .replace(/[^A-Z0-9]+/g, '')
     .slice(0, 12);
 }
+
+export const MAX_IMAGENES_PRODUCTO = 20;
+
+export type ImagenDeProducto = {
+  archivoId: string;
+  varianteId: number | null;
+  orden: number;
+  esPrincipal: boolean;
+  altTexto: string | null;
+};
+
+/**
+ * Deja la galería lista para guardar: el orden es el de la lista, no se
+ * repite archivo y hay exactamente una principal (la primera si no se marcó).
+ */
+export function normalizarImagenes(
+  items: {
+    archivoId: string;
+    varianteId?: number | null;
+    esPrincipal?: boolean;
+    altTexto?: string | null;
+  }[],
+): ImagenDeProducto[] {
+  if (items.length > MAX_IMAGENES_PRODUCTO) {
+    throw error(`Las imágenes: máximo ${MAX_IMAGENES_PRODUCTO}.`);
+  }
+  const vistos = new Set<string>();
+  for (const i of items) {
+    if (vistos.has(i.archivoId)) throw error('Hay imágenes repetidas.');
+    vistos.add(i.archivoId);
+  }
+  if (items.filter((i) => i.esPrincipal).length > 1) {
+    throw error('Solo una imagen puede ser la principal.');
+  }
+  const hayPrincipal = items.some((i) => i.esPrincipal);
+  return items.map((i, orden) => ({
+    archivoId: i.archivoId,
+    varianteId: i.varianteId ?? null,
+    orden,
+    esPrincipal: hayPrincipal ? !!i.esPrincipal : orden === 0,
+    altTexto: i.altTexto?.trim() ? i.altTexto.trim().slice(0, 200) : null,
+  }));
+}

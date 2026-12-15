@@ -1,3 +1,5 @@
+import { ArchivoVista } from '../../../archivo-vista';
+import { TipoAdjunto } from '../../domain/enums/tipo-adjunto.enum';
 import { MonedaCuenta } from '../../domain/enums/moneda-cuenta.enum';
 import { TipoCuentaBancaria } from '../../domain/enums/tipo-cuenta-bancaria.enum';
 export class CatalogoSatResponseDto {
@@ -63,8 +65,18 @@ export class ProveedorVarianteResponseDto {
   esPrincipal!: boolean;
 }
 
+export class ProveedorArchivoResponseDto {
+  id!: number;
+  archivoId!: string;
+  tipo!: TipoAdjunto;
+  descripcion!: string | null;
+  creadoEn!: Date;
+  archivo!: ArchivoVista | null;
+}
+
 export class ProveedorDetalleResponseDto extends ProveedorResponseDto {
   variantes!: ProveedorVarianteResponseDto[];
+  archivos!: ProveedorArchivoResponseDto[];
   creadoPor!: { id: number; nombre: string } | null;
   contactos!: ProveedorContactoResponseDto[];
   cuentas!: ProveedorCuentaResponseDto[];

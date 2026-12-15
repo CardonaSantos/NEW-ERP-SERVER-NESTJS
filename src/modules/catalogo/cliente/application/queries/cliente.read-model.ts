@@ -1,3 +1,4 @@
+import { TipoAdjunto } from '../../domain/enums/tipo-adjunto.enum';
 import { DireccionOrden, Paginacion } from 'src/common/hexagonal/paginacion';
 
 import { TipoPersona } from '../../domain/enums/tipo-persona.enum';
@@ -73,7 +74,16 @@ export type ClienteDireccionLectura = {
   esPrincipal: boolean;
 };
 
+export type ClienteArchivoLectura = {
+  id: number;
+  archivoId: string;
+  tipo: TipoAdjunto;
+  descripcion: string | null;
+  creadoEn: Date;
+};
+
 export type ClienteDetalle = ClienteResumen & {
+  archivos: ClienteArchivoLectura[];
   creadoPor: NombradoLectura | null;
   documentos: ClienteDocumentoLectura[];
   contactos: ClienteContactoLectura[];

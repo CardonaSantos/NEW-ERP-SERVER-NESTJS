@@ -1,3 +1,4 @@
+import { TipoAdjunto } from '../../domain/enums/tipo-adjunto.enum';
 import { DireccionOrden, Paginacion } from 'src/common/hexagonal/paginacion';
 
 import { MonedaCuenta } from '../../domain/enums/moneda-cuenta.enum';
@@ -74,7 +75,16 @@ export type ProveedorVarianteLectura = {
   esPrincipal: boolean;
 };
 
+export type ProveedorArchivoLectura = {
+  id: number;
+  archivoId: string;
+  tipo: TipoAdjunto;
+  descripcion: string | null;
+  creadoEn: Date;
+};
+
 export type ProveedorDetalle = ProveedorResumen & {
+  archivos: ProveedorArchivoLectura[];
   variantes: ProveedorVarianteLectura[];
   creadoPor: { id: number; nombre: string } | null;
   contactos: ProveedorContactoLectura[];

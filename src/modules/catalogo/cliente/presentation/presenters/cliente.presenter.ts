@@ -1,7 +1,5 @@
-import {
-  ClienteDetalle,
-  ClienteResumen,
-} from '../../application/queries/cliente.read-model';
+import { ClienteDetalleVista } from '../../application/queries/cliente-vista';
+import { ClienteResumen } from '../../application/queries/cliente.read-model';
 import {
   ClienteDetalleResponseDto,
   ClienteResponseDto,
@@ -32,9 +30,10 @@ export class ClientePresenter {
     };
   }
 
-  static detalle(d: ClienteDetalle): ClienteDetalleResponseDto {
+  static detalle(d: ClienteDetalleVista): ClienteDetalleResponseDto {
     return {
       ...ClientePresenter.resumen(d),
+      archivos: d.archivos.map((a) => ({ ...a })),
       creadoPor: d.creadoPor ? { ...d.creadoPor } : null,
       documentos: d.documentos.map((x) => ({ ...x })),
       contactos: d.contactos.map((x) => ({ ...x })),

@@ -2,10 +2,12 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsInt,
   IsNumber,
   IsOptional,
   IsString,
+  IsUUID,
   Max,
   MaxLength,
   Min,
@@ -161,4 +163,35 @@ export class GenerarVariantesDto {
 export class GenerarVariantesResponseDto {
   creadas!: number;
   yaExistian!: number;
+}
+
+export class ImagenProductoDto {
+  /** Archivo ya subido con `POST /api/archivos` (contexto PRODUCTO_IMAGEN). */
+  @IsUUID()
+  archivoId!: string;
+
+  /** Si la foto es de una variante concreta; vacío si es del producto. */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  varianteId?: number | null;
+
+  /** Una sola puede serlo; si ninguna, lo es la primera. */
+  @IsOptional()
+  @IsBoolean()
+  esPrincipal?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  altTexto?: string | null;
+}
+
+export class ReemplazarImagenesDto {
+  /** La galería completa, en el orden en que se muestra; reemplaza la anterior. */
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => ImagenProductoDto)
+  imagenes!: ImagenProductoDto[];
 }

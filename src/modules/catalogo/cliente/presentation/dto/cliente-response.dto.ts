@@ -1,3 +1,5 @@
+import { ArchivoVista } from '../../../archivo-vista';
+import { TipoAdjunto } from '../../domain/enums/tipo-adjunto.enum';
 import { TipoDocumentoCliente } from '../../domain/enums/tipo-documento-cliente.enum';
 import { TipoPersona } from '../../domain/enums/tipo-persona.enum';
 export class NombradoResponseDto {
@@ -66,7 +68,17 @@ export class ClienteDireccionResponseDto {
   esPrincipal!: boolean;
 }
 
+export class ClienteArchivoResponseDto {
+  id!: number;
+  archivoId!: string;
+  tipo!: TipoAdjunto;
+  descripcion!: string | null;
+  creadoEn!: Date;
+  archivo!: ArchivoVista | null;
+}
+
 export class ClienteDetalleResponseDto extends ClienteResponseDto {
+  archivos!: ClienteArchivoResponseDto[];
   creadoPor!: NombradoResponseDto | null;
   documentos!: ClienteDocumentoResponseDto[];
   contactos!: ClienteContactoResponseDto[];

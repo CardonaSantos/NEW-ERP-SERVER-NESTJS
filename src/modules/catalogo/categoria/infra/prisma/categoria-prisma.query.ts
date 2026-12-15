@@ -40,6 +40,7 @@ const SELECT = {
   activa: true,
   creadoEn: true,
   actualizadoEn: true,
+  imagenArchivoId: true,
   padre: { select: { id: true, nombre: true } },
   _count: { select: { hijas: true, productos: true } },
 } satisfies Prisma.CategoriaSelect;
