@@ -21,6 +21,8 @@ import {
   ProductoAtributoEnUsoError,
   ProductoSoloKitError,
 } from './producto/domain/errors/producto.errors';
+import { ProveedorVariantePrismaRepository } from './proveedor/infra/prisma/proveedor-variante-prisma.repository';
+import { ProveedorVariantePrincipalDuplicadoError } from './proveedor/domain/errors/proveedor.errors';
 import { CategoriaEntity } from './categoria/domain/entities/categoria.entity';
 import {
   CategoriaNombreDuplicadoError,
@@ -698,6 +700,65 @@ describe('Catálogo contra Postgres', () => {
         expect(d.etiquetas.map((e) => e.nombre)).toEqual([`Oferta ${tag}`]);
         expect(d.variantes).toHaveLength(1);
         expect(d.variantes[0].codigos).toEqual([]);
+      }));
+  });
+
+  describe('Variantes del proveedor', () => {
+    const repo = new ProveedorVariantePrismaRepository(transaccional);
+
+    it('reemplaza el conjunto y lo lee en el detalle del proveedor', () =>
+      enTransaccion(async () => {
+        const tag = sufijo();
+        const p = await producto({ nombre: `Tornillo ${tag}` });
+        const v = await variantes.create(
+          variante(p.id, { sku: `TOR-${tag}`, esPredeterminada: true }),
+        );
+        const prov = await db().proveedor.create({
+          data: { razonSocial: `Prov ${tag}`, nit: digitos(9) },
+        });
+
+        await repo.reemplazar(prov.id, [
+          { varianteId: v.id!, codigoProveedor: 'T-77', esPrincipal: true },
+        ]);
+
+        const d = (await consultasProveedor.findDetail(prov.id))!;
+        expect(d.variantes).toMatchObject([
+          {
+            varianteId: v.id,
+            nombre: `Tornillo ${tag}`,
+            codigoProveedor: 'T-77',
+            esPrincipal: true,
+          },
+        ]);
+
+        await repo.reemplazar(prov.id, []);
+        expect(
+          (await consultasProveedor.findDetail(prov.id))!.variantes,
+        ).toEqual([]);
+      }));
+
+    it('una variante tiene un solo proveedor principal', () =>
+      enTransaccion(async () => {
+        const tag = sufijo();
+        const p = await producto();
+        const v = await variantes.create(
+          variante(p.id, { esPredeterminada: true }),
+        );
+        const a = await db().proveedor.create({
+          data: { razonSocial: `A ${tag}`, nit: digitos(9) },
+        });
+        const b = await db().proveedor.create({
+          data: { razonSocial: `B ${tag}`, nit: digitos(10) },
+        });
+
+        await repo.reemplazar(a.id, [
+          { varianteId: v.id!, codigoProveedor: null, esPrincipal: true },
+        ]);
+        await expect(
+          repo.reemplazar(b.id, [
+            { varianteId: v.id!, codigoProveedor: null, esPrincipal: true },
+          ]),
+        ).rejects.toBeInstanceOf(ProveedorVariantePrincipalDuplicadoError);
       }));
   });
 });

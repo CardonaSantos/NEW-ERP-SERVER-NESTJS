@@ -78,6 +78,22 @@ const MONEDA_DOMINIO: Record<MonedaCuentaPrisma, MonedaCuenta> = {
 const SELECT_DETALLE = {
   ...SELECT,
   creadoPor: { select: { id: true, nombre: true } },
+  variantes: {
+    orderBy: { varianteId: 'asc' },
+    select: {
+      codigoProveedor: true,
+      esPrincipal: true,
+      variante: {
+        select: {
+          id: true,
+          productoId: true,
+          sku: true,
+          nombre: true,
+          producto: { select: { nombre: true } },
+        },
+      },
+    },
+  },
   contactos: {
     orderBy: { id: 'asc' },
     select: {
@@ -114,7 +130,7 @@ const aResumen = (
 const aDetalle = (
   f: Prisma.ProveedorGetPayload<{ select: typeof SELECT_DETALLE }>,
 ): ProveedorDetalle => {
-  const { contactos, cuentas, creadoPor, ...base } = f;
+  const { contactos, cuentas, creadoPor, variantes, ...base } = f;
   const principal = contactos.find((c) => c.esPrincipal);
   return {
     ...aResumen({
@@ -130,6 +146,16 @@ const aDetalle = (
         : [],
     }),
     creadoPor,
+    variantes: variantes.map((v) => ({
+      varianteId: v.variante.id,
+      productoId: v.variante.productoId,
+      sku: v.variante.sku,
+      nombre: v.variante.nombre
+        ? `${v.variante.producto.nombre} — ${v.variante.nombre}`
+        : v.variante.producto.nombre,
+      codigoProveedor: v.codigoProveedor,
+      esPrincipal: v.esPrincipal,
+    })),
     contactos,
     cuentas: cuentas.map((c) => ({
       ...c,

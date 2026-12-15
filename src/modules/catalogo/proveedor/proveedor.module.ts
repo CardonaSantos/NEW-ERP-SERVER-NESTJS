@@ -25,12 +25,18 @@ import { PROVEEDOR_CUENTA_REPOSITORY } from './domain/ports/proveedor-cuenta-rep
 import { ProveedorCuentaPrismaRepository } from './infra/prisma/proveedor-cuenta-prisma.repository';
 import { ProveedorCuentaController } from './presentation/http/proveedor-cuenta.controller';
 
+import { ReemplazarVariantesProveedorUseCase } from './application/use-cases/reemplazar-variantes-proveedor.use-case';
+import { PROVEEDOR_VARIANTE_REPOSITORY } from './domain/ports/proveedor-variante-repository.port';
+import { ProveedorVariantePrismaRepository } from './infra/prisma/proveedor-variante-prisma.repository';
+import { ProveedorVarianteController } from './presentation/http/proveedor-variante.controller';
+
 @Module({
   imports: [AuditoriaModule],
   controllers: [
     ProveedorController,
     ProveedorContactoController,
     ProveedorCuentaController,
+    ProveedorVarianteController,
   ],
   providers: [
     // Casos de uso
@@ -43,6 +49,11 @@ import { ProveedorCuentaController } from './presentation/http/proveedor-cuenta.
     CambiarEstadoProveedorUseCase,
     ReemplazarContactosProveedorUseCase,
     ReemplazarCuentasProveedorUseCase,
+    ReemplazarVariantesProveedorUseCase,
+    {
+      provide: PROVEEDOR_VARIANTE_REPOSITORY,
+      useClass: ProveedorVariantePrismaRepository,
+    },
     // Fachada
     ProveedorFacade,
     { provide: PROVEEDOR, useExisting: ProveedorFacade },

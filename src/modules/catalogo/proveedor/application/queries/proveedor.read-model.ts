@@ -64,7 +64,18 @@ export type ProveedorCuentaLectura = {
   activa: boolean;
 };
 
+export type ProveedorVarianteLectura = {
+  varianteId: number;
+  productoId: number;
+  sku: string;
+  /** "Producto" o "Producto — variante". */
+  nombre: string;
+  codigoProveedor: string | null;
+  esPrincipal: boolean;
+};
+
 export type ProveedorDetalle = ProveedorResumen & {
+  variantes: ProveedorVarianteLectura[];
   creadoPor: { id: number; nombre: string } | null;
   contactos: ProveedorContactoLectura[];
   cuentas: ProveedorCuentaLectura[];

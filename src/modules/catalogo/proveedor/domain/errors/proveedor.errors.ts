@@ -39,3 +39,27 @@ export class ProveedorModificadoError extends DomainError {
     super('Otro usuario cambió el proveedor. Recarga e inténtalo de nuevo.');
   }
 }
+
+export class ProveedorVarianteInvalidaError extends DomainError {
+  readonly codigo = 'PROVEEDOR_VARIANTE_INVALIDA';
+  readonly tipo = 'INVALIDO';
+  constructor(mensaje: string) {
+    super(mensaje);
+  }
+}
+
+export class ProveedorVarianteReferenciaInvalidaError extends DomainError {
+  readonly codigo = 'PROVEEDOR_VARIANTE_REFERENCIA_INVALIDA';
+  readonly tipo = 'INVALIDO';
+  constructor() {
+    super('Una de las variantes indicadas no existe.');
+  }
+}
+
+export class ProveedorVariantePrincipalDuplicadoError extends DomainError {
+  readonly codigo = 'PROVEEDOR_VARIANTE_PRINCIPAL_DUPLICADO';
+  readonly tipo = 'CONFLICTO';
+  constructor() {
+    super('Otra variante ya tiene a otro proveedor como principal.');
+  }
+}

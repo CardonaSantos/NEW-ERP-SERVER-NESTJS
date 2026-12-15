@@ -54,7 +54,17 @@ export class ProveedorCuentaResponseDto {
   activa!: boolean;
 }
 
+export class ProveedorVarianteResponseDto {
+  varianteId!: number;
+  productoId!: number;
+  sku!: string;
+  nombre!: string;
+  codigoProveedor!: string | null;
+  esPrincipal!: boolean;
+}
+
 export class ProveedorDetalleResponseDto extends ProveedorResponseDto {
+  variantes!: ProveedorVarianteResponseDto[];
   creadoPor!: { id: number; nombre: string } | null;
   contactos!: ProveedorContactoResponseDto[];
   cuentas!: ProveedorCuentaResponseDto[];

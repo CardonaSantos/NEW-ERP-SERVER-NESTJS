@@ -39,6 +39,7 @@ export class ProveedorPresenter {
     return {
       ...ProveedorPresenter.resumen(d),
       creadoPor: d.creadoPor ? { ...d.creadoPor } : null,
+      variantes: d.variantes.map((x) => ({ ...x })),
       contactos: d.contactos.map((x) => ({ ...x })),
       cuentas: d.cuentas.map((x) => ({ ...x })),
     };
