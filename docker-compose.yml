@@ -1,0 +1,24 @@
+# Base de datos local para desarrollo y pruebas. No se usa en producción.
+# Uso: docker compose up -d   ·   detener: docker compose down
+# Los datos quedan en el volumen nova_erp_datos (se borran con: docker compose down -v).
+services:
+  postgres:
+    image: postgres:16
+    container_name: nova-erp-postgres
+    environment:
+      POSTGRES_USER: nova_erp
+      POSTGRES_PASSWORD: solo_local
+      POSTGRES_DB: nova_erp
+      TZ: America/Guatemala
+    ports:
+      - '5432:5432'
+    volumes:
+      - nova_erp_datos:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U nova_erp -d nova_erp']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  nova_erp_datos:

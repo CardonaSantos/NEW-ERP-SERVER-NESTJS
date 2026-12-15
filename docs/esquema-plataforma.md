@@ -47,10 +47,13 @@ tipadas que necesite (migración aditiva).
 
 ## Flujos de cuenta
 
-- **Invitación**: el admin crea el usuario sin contraseña (`contrasenaHash` null) con sus
-  sucursales y roles, y encola `plataforma.usuario.invitado` en el outbox. El proceso de fondo
-  genera el token, guarda su hash en `TokenCuenta` (72 h) y envía el correo. Al aceptar, el usuario
-  fija su contraseña y se marca `correoVerificadoEn`.
+- **Alta de usuarios** (decisión del dueño, 15-dic-2026): el admin crea el usuario con sus
+  sucursales y roles y una contraseña temporal, con `debeCambiarContrasena = true`. En su primer
+  login el usuario solo puede cambiar la contraseña; al hacerlo se apaga la marca.
+- **Invitación por correo**: queda en el esquema (`TokenCuenta` tipo invitación, evento
+  `USUARIO_INVITADO`) pero no se usa por ahora. Si se activa, el admin crea el usuario sin
+  contraseña (`contrasenaHash` null), el proceso de fondo envía el enlace (72 h) y al aceptarlo el
+  usuario fija su contraseña y se marca `correoVerificadoEn`.
 - **Restablecer contraseña**: token de 30 min. Al usarlo se revocan todas las sesiones.
   La respuesta del endpoint es la misma exista o no el correo.
 - **Cambiar correo**: token de 24 h enviado al correo nuevo; el cambio se aplica al confirmarlo.
@@ -59,7 +62,12 @@ tipadas que necesite (migración aditiva).
 
 Idempotente. Crea los catálogos fiscales, los 22 departamentos (código INE) con sus 340
 municipios, el módulo base `plataforma` activo, sus 9 permisos y el rol de sistema
-Administrador con todos ellos. No crea la empresa ni usuarios: eso lo hace la consola.
+Administrador con todos ellos.
+
+Decisión del dueño (15-dic-2026): la semilla también creará el **super admin inicial**, que luego
+crea a los demás usuarios. Correo y contraseña salen de variables de entorno (nunca del código) y la
+contraseña queda con `debeCambiarContrasena = true`. Se implementa junto con el submódulo
+`plataforma/usuario`; ahí se define cómo queda ligado a la empresa y a las sucursales.
 
 ## Pendiente por confirmar
 
