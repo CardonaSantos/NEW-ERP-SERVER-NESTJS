@@ -7,6 +7,7 @@
  * | tipo            | HTTP |
  * |-----------------|------|
  * | INVALIDO        | 400  |
+ * | NO_AUTENTICADO  | 401  |
  * | PROHIBIDO       | 403  |
  * | NO_ENCONTRADO   | 404  |
  * | CONFLICTO       | 409  |
@@ -27,6 +28,7 @@
  */
 export type TipoErrorDominio =
   | 'INVALIDO'
+  | 'NO_AUTENTICADO'
   | 'NO_ENCONTRADO'
   | 'CONFLICTO'
   | 'PROHIBIDO'
@@ -69,8 +71,13 @@ export function esDomainError(error: unknown): error is DomainError {
   return (
     DomainError.esCodigoValido(candidato.codigo) &&
     typeof candidato.tipo === 'string' &&
-    ['INVALIDO', 'NO_ENCONTRADO', 'CONFLICTO', 'PROHIBIDO', 'EXTERNO'].includes(
-      candidato.tipo,
-    )
+    [
+      'INVALIDO',
+      'NO_AUTENTICADO',
+      'NO_ENCONTRADO',
+      'CONFLICTO',
+      'PROHIBIDO',
+      'EXTERNO',
+    ].includes(candidato.tipo)
   );
 }

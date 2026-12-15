@@ -40,6 +40,7 @@ export type OpcionesRespuestaError = {
 
 const STATUS_POR_TIPO: Record<TipoErrorDominio, number> = {
   INVALIDO: HttpStatus.BAD_REQUEST,
+  NO_AUTENTICADO: HttpStatus.UNAUTHORIZED,
   PROHIBIDO: HttpStatus.FORBIDDEN,
   NO_ENCONTRADO: HttpStatus.NOT_FOUND,
   CONFLICTO: HttpStatus.CONFLICT,

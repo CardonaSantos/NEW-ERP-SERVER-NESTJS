@@ -237,7 +237,7 @@ export class UsuarioNoEncontradoError extends DomainError {
   constructor() { super('Usuario no encontrado.'); }
 }
 ```
-- `tipo` → HTTP: `INVALIDO` 400 · `PROHIBIDO` 403 · `NO_ENCONTRADO` 404 · `CONFLICTO` 409 ·
+- `tipo` → HTTP: `INVALIDO` 400 · `NO_AUTENTICADO` 401 (solo credenciales o refresh rechazados) · `PROHIBIDO` 403 · `NO_ENCONTRADO` 404 · `CONFLICTO` 409 ·
   `EXTERNO` 502.
 - `mensaje` = lo que ve el usuario: español claro, sin ids internos, SQL ni trazas.
 - `codigo` estable: publicado, no se renombra (la UI decide con él).
