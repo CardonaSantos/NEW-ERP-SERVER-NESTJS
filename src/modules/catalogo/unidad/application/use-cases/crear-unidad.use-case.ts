@@ -36,7 +36,7 @@ export class CrearUnidadUseCase {
     const { actor, ...datos } = input;
 
     return this.unidad.ejecutar(async () => {
-      const nueva = UnidadEntity.create(datos, this.reloj.ahora());
+      const nueva = UnidadEntity.create({ ...datos }, this.reloj.ahora());
       const creada = await this.repositorio.create(nueva);
 
       await this.auditoria.registrar({

@@ -33,6 +33,12 @@ const SELECT = {
   actualizadoEn: true,
 } satisfies Prisma.UnidadMedidaSelect;
 
+const aDetalle = (
+  f: Prisma.UnidadMedidaGetPayload<{ select: typeof SELECT }>,
+): UnidadDetalle => ({
+  ...f,
+});
+
 @Injectable()
 export class UnidadPrismaQuery implements UnidadQueryPort {
   constructor(private readonly transaccional: PrismaTransaccional) {}
@@ -55,14 +61,15 @@ export class UnidadPrismaQuery implements UnidadQueryPort {
       ]);
     });
 
-    return crearResultadoPaginado(filas, total, filtros);
+    return crearResultadoPaginado(filas.map(aDetalle), total, filtros);
   }
 
-  findDetail(id: number): Promise<UnidadDetalle | null> {
-    return this.transaccional.cliente.unidadMedida.findUnique({
+  async findDetail(id: number): Promise<UnidadDetalle | null> {
+    const fila = await this.transaccional.cliente.unidadMedida.findUnique({
       where: { id },
       select: SELECT,
     });
+    return fila ? aDetalle(fila) : null;
   }
 
   contarDisponibles(ids: number[]): Promise<number> {

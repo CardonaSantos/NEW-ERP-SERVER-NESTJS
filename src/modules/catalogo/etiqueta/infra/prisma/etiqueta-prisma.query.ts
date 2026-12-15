@@ -30,6 +30,12 @@ const SELECT = {
   actualizadoEn: true,
 } satisfies Prisma.EtiquetaSelect;
 
+const aDetalle = (
+  f: Prisma.EtiquetaGetPayload<{ select: typeof SELECT }>,
+): EtiquetaDetalle => ({
+  ...f,
+});
+
 @Injectable()
 export class EtiquetaPrismaQuery implements EtiquetaQueryPort {
   constructor(private readonly transaccional: PrismaTransaccional) {}
@@ -52,14 +58,15 @@ export class EtiquetaPrismaQuery implements EtiquetaQueryPort {
       ]);
     });
 
-    return crearResultadoPaginado(filas, total, filtros);
+    return crearResultadoPaginado(filas.map(aDetalle), total, filtros);
   }
 
-  findDetail(id: number): Promise<EtiquetaDetalle | null> {
-    return this.transaccional.cliente.etiqueta.findUnique({
+  async findDetail(id: number): Promise<EtiquetaDetalle | null> {
+    const fila = await this.transaccional.cliente.etiqueta.findUnique({
       where: { id },
       select: SELECT,
     });
+    return fila ? aDetalle(fila) : null;
   }
 
   contarDisponibles(ids: number[]): Promise<number> {

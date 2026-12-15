@@ -1,5 +1,14 @@
 import {
   codigoEnMayusculas,
+  correoOpcional,
+  enteroOpcional,
+  enumValido,
+  idOpcional,
+  idRequerido,
+  nitOpcional,
+  slugOpcional,
+  slugValido,
+  slugificar,
   enteroEnRango,
   espacios,
   textoLargoOpcional,
@@ -46,5 +55,48 @@ describe('texto', () => {
     expect(enteroEnRango(3, 'Orden', 0, 10, error)).toBe(3);
     expect(() => enteroEnRango(1.5, 'Orden', 0, 10, error)).toThrow();
     expect(() => enteroEnRango(11, 'Orden', 0, 10, error)).toThrow();
+  });
+
+  it('correoOpcional normaliza y valida', () => {
+    expect(correoOpcional(' Ana@Correo.COM ', 'El correo', error)).toBe(
+      'ana@correo.com',
+    );
+    expect(correoOpcional('  ', 'El correo', error)).toBeNull();
+    expect(() => correoOpcional('sin-arroba', 'El correo', error)).toThrow();
+  });
+
+  it('enteroOpcional e idOpcional dejan pasar null', () => {
+    expect(enteroOpcional(null, 'Dato', 0, 5, error)).toBeNull();
+    expect(enteroOpcional(2, 'Dato', 0, 5, error)).toBe(2);
+    expect(idOpcional(undefined, 'Dato', error)).toBeNull();
+    expect(() => idOpcional(0, 'Dato', error)).toThrow();
+  });
+
+  it('enumValido rechaza valores ajenos', () => {
+    const E = { A: 'A', B: 'B' } as const;
+    expect(enumValido('A', E, 'Tipo', error)).toBe('A');
+    expect(() => enumValido('C' as 'A', E, 'Tipo', error)).toThrow();
+  });
+
+  it('slugificar quita tildes y símbolos', () => {
+    expect(slugificar('  Ferretería & Pinturas! ')).toBe('ferreteria-pinturas');
+  });
+
+  it('slugValido y slugOpcional', () => {
+    expect(slugValido('mi-slug-2', 'El slug', error)).toBe('mi-slug-2');
+    expect(() => slugValido('Mi Slug', 'El slug', error)).toThrow();
+    expect(slugOpcional('  ', 'El slug', error)).toBeNull();
+    expect(slugOpcional(null, 'El slug', error)).toBeNull();
+  });
+
+  it('nitOpcional quita guiones y valida el verificador', () => {
+    expect(nitOpcional(' 1234567-k ', 'El NIT', error)).toBe('1234567K');
+    expect(nitOpcional('', 'El NIT', error)).toBeNull();
+    expect(() => nitOpcional('12-AB', 'El NIT', error)).toThrow();
+  });
+
+  it('idRequerido exige un entero positivo', () => {
+    expect(idRequerido(3, 'La categoría', error)).toBe(3);
+    expect(() => idRequerido(0, 'La categoría', error)).toThrow();
   });
 });

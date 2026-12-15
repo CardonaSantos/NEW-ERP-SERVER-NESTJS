@@ -77,3 +77,115 @@ export function enteroEnRango(
   }
   return valor;
 }
+
+const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Correo en minúsculas; vacío o nulo queda en null. */
+export function correoOpcional(
+  valor: string | null | undefined,
+  campo: string,
+  error: FabricaError,
+): string | null {
+  if (valor === null || valor === undefined) return null;
+  const limpio = valor.trim().toLowerCase();
+  if (!limpio) return null;
+  if (limpio.length > 120 || !CORREO.test(limpio)) {
+    throw error(`${campo} no es un correo válido.`);
+  }
+  return limpio;
+}
+
+export function enteroOpcional(
+  valor: number | null | undefined,
+  campo: string,
+  min: number,
+  max: number,
+  error: FabricaError,
+): number | null {
+  if (valor === null || valor === undefined) return null;
+  return enteroEnRango(valor, campo, min, max, error);
+}
+
+/** Id de otra tabla: entero positivo o null. */
+export function idOpcional(
+  valor: number | null | undefined,
+  campo: string,
+  error: FabricaError,
+): number | null {
+  if (valor === null || valor === undefined) return null;
+  return enteroEnRango(valor, campo, 1, 2_147_483_647, error);
+}
+
+/** El valor debe ser uno de los del enum. */
+export function enumValido<E extends string>(
+  valor: E,
+  valores: Record<string, E>,
+  campo: string,
+  error: FabricaError,
+): E {
+  if (!Object.values(valores).includes(valor)) {
+    throw error(`${campo} no es válido.`);
+  }
+  return valor;
+}
+
+/** Texto para URL: minúsculas, sin tildes, palabras unidas por guiones. */
+export function slugificar(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+export function slugValido(
+  valor: string,
+  campo: string,
+  error: FabricaError,
+): string {
+  const limpio = valor.trim();
+  if (!SLUG.test(limpio) || limpio.length > 120) {
+    throw error(
+      `${campo} admite minúsculas, números y guiones (hasta 120 caracteres).`,
+    );
+  }
+  return limpio;
+}
+
+export function slugOpcional(
+  valor: string | null | undefined,
+  campo: string,
+  error: FabricaError,
+): string | null {
+  if (valor === null || valor === undefined || !valor.trim()) return null;
+  return slugValido(valor, campo, error);
+}
+
+const NIT = /^[0-9]{1,15}[0-9K]$/;
+
+/** NIT sin guiones ni espacios y en mayúsculas; vacío o nulo queda en null. */
+export function nitOpcional(
+  valor: string | null | undefined,
+  campo: string,
+  error: FabricaError,
+): string | null {
+  if (valor === null || valor === undefined) return null;
+  const limpio = valor.replace(/[-\s]/g, '').toUpperCase();
+  if (!limpio) return null;
+  if (!NIT.test(limpio)) {
+    throw error(`${campo} no es válido (dígitos y un verificador, o K).`);
+  }
+  return limpio;
+}
+
+/** Id de otra tabla, obligatorio. */
+export function idRequerido(
+  valor: number,
+  campo: string,
+  error: FabricaError,
+): number {
+  return enteroEnRango(valor, campo, 1, 2_147_483_647, error);
+}

@@ -38,7 +38,7 @@ export class CrearGrupoClienteUseCase {
     const { actor, ...datos } = input;
 
     return this.unidad.ejecutar(async () => {
-      const nueva = GrupoClienteEntity.create(datos, this.reloj.ahora());
+      const nueva = GrupoClienteEntity.create({ ...datos }, this.reloj.ahora());
       const creada = await this.repositorio.create(nueva);
 
       await this.auditoria.registrar({

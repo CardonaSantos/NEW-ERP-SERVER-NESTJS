@@ -32,6 +32,12 @@ const SELECT = {
   actualizadoEn: true,
 } satisfies Prisma.GrupoClienteSelect;
 
+const aDetalle = (
+  f: Prisma.GrupoClienteGetPayload<{ select: typeof SELECT }>,
+): GrupoClienteDetalle => ({
+  ...f,
+});
+
 @Injectable()
 export class GrupoClientePrismaQuery implements GrupoClienteQueryPort {
   constructor(private readonly transaccional: PrismaTransaccional) {}
@@ -54,14 +60,15 @@ export class GrupoClientePrismaQuery implements GrupoClienteQueryPort {
       ]);
     });
 
-    return crearResultadoPaginado(filas, total, filtros);
+    return crearResultadoPaginado(filas.map(aDetalle), total, filtros);
   }
 
-  findDetail(id: number): Promise<GrupoClienteDetalle | null> {
-    return this.transaccional.cliente.grupoCliente.findUnique({
+  async findDetail(id: number): Promise<GrupoClienteDetalle | null> {
+    const fila = await this.transaccional.cliente.grupoCliente.findUnique({
       where: { id },
       select: SELECT,
     });
+    return fila ? aDetalle(fila) : null;
   }
 
   contarDisponibles(ids: number[]): Promise<number> {

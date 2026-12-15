@@ -31,6 +31,12 @@ const SELECT = {
   actualizadoEn: true,
 } satisfies Prisma.MarcaSelect;
 
+const aDetalle = (
+  f: Prisma.MarcaGetPayload<{ select: typeof SELECT }>,
+): MarcaDetalle => ({
+  ...f,
+});
+
 @Injectable()
 export class MarcaPrismaQuery implements MarcaQueryPort {
   constructor(private readonly transaccional: PrismaTransaccional) {}
@@ -53,14 +59,15 @@ export class MarcaPrismaQuery implements MarcaQueryPort {
       ]);
     });
 
-    return crearResultadoPaginado(filas, total, filtros);
+    return crearResultadoPaginado(filas.map(aDetalle), total, filtros);
   }
 
-  findDetail(id: number): Promise<MarcaDetalle | null> {
-    return this.transaccional.cliente.marca.findUnique({
+  async findDetail(id: number): Promise<MarcaDetalle | null> {
+    const fila = await this.transaccional.cliente.marca.findUnique({
       where: { id },
       select: SELECT,
     });
+    return fila ? aDetalle(fila) : null;
   }
 
   contarDisponibles(ids: number[]): Promise<number> {

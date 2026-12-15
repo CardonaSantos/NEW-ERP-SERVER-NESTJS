@@ -1,0 +1,91 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+
+import {
+  aDesplazamiento,
+  crearResultadoPaginado,
+  ResultadoPaginado,
+} from 'src/common/hexagonal/paginacion';
+import { PrismaTransaccional } from 'src/common/transaccion/prisma-transaccional.service';
+
+import {
+  AtributoDetalle,
+  AtributoFiltros,
+} from '../../application/queries/atributo.read-model';
+import { AtributoQueryPort } from '../../application/queries/atributo-query.port';
+import { OrdenAtributo } from '../../domain/enums/orden-atributo.enum';
+
+const ORDEN: Record<
+  OrdenAtributo,
+  (dir: Prisma.SortOrder) => Prisma.AtributoOrderByWithRelationInput
+> = {
+  [OrdenAtributo.NOMBRE]: (dir) => ({ nombre: dir }),
+  [OrdenAtributo.ORDEN]: (dir) => ({ orden: dir }),
+  [OrdenAtributo.CREADO_EN]: (dir) => ({ creadoEn: dir }),
+};
+
+const SELECT = {
+  id: true,
+  nombre: true,
+  orden: true,
+  activo: true,
+  creadoEn: true,
+  actualizadoEn: true,
+} satisfies Prisma.AtributoSelect;
+
+const aDetalle = (
+  f: Prisma.AtributoGetPayload<{ select: typeof SELECT }>,
+): AtributoDetalle => ({
+  ...f,
+});
+
+@Injectable()
+export class AtributoPrismaQuery implements AtributoQueryPort {
+  constructor(private readonly transaccional: PrismaTransaccional) {}
+
+  async findMany(
+    filtros: AtributoFiltros,
+  ): Promise<ResultadoPaginado<AtributoDetalle>> {
+    const where = this.construirWhere(filtros);
+
+    const [filas, total] = await this.transaccional.ejecutar(async () => {
+      const db = this.transaccional.cliente;
+      return Promise.all([
+        db.atributo.findMany({
+          where,
+          orderBy: [ORDEN[filtros.sortBy](filtros.sortDir), { id: 'asc' }],
+          ...aDesplazamiento(filtros),
+          select: SELECT,
+        }),
+        db.atributo.count({ where }),
+      ]);
+    });
+
+    return crearResultadoPaginado(filas.map(aDetalle), total, filtros);
+  }
+
+  async findDetail(id: number): Promise<AtributoDetalle | null> {
+    const fila = await this.transaccional.cliente.atributo.findUnique({
+      where: { id },
+      select: SELECT,
+    });
+    return fila ? aDetalle(fila) : null;
+  }
+
+  contarDisponibles(ids: number[]): Promise<number> {
+    return this.transaccional.cliente.atributo.count({
+      where: { id: { in: ids }, activo: true },
+    });
+  }
+
+  private construirWhere(f: AtributoFiltros): Prisma.AtributoWhereInput {
+    return {
+      ...(f.activo !== null ? { activo: f.activo } : {}),
+      ...(f.search
+        ? {
+            OR: [{ nombre: { contains: f.search, mode: 'insensitive' } }],
+          }
+        : {}),
+    };
+  }
+}
