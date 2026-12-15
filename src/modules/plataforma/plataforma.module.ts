@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { ArchivoModule } from './archivo/archivo.module';
 import { AuditoriaModule } from './auditoria/auditoria.module';
 import { AutenticacionModule } from './autenticacion/autenticacion.module';
 import { EmpresaModule } from './empresa/empresa.module';
@@ -11,6 +12,7 @@ import { UsuarioModule } from './usuario/usuario.module';
 @Module({
   imports: [
     AuditoriaModule,
+    ArchivoModule,
     EmpresaModule,
     SucursalModule,
     RolModule,
