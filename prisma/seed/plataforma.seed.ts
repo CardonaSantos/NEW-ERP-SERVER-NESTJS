@@ -6,18 +6,17 @@ import {
   REGIMENES_ISR,
 } from './datos/catalogos-fiscales';
 import { DEPARTAMENTOS } from './datos/geografia';
-import {
-  MODULO_PLATAFORMA,
-  PERMISOS_PLATAFORMA,
-  ROL_ADMINISTRADOR,
-} from './datos/plataforma';
+import { sincronizarManifiesto } from '../../src/common/modulos/sincronizar-manifiesto';
+import { PLATAFORMA_MANIFEST } from '../../src/modules/plataforma/plataforma.manifest';
+import { ROL_ADMINISTRADOR } from './datos/plataforma';
 
 /**
  * Semilla de una instalación nueva. Idempotente: se puede correr de nuevo
  * sin duplicar nada ni pisar lo que el cliente editó (nombres de catálogos,
  * permisos del rol Administrador que se hayan agregado).
  *
- * No crea la Empresa ni usuarios: eso lo hace la consola del super admin.
+ * Módulo y permisos salen del manifiesto de plataforma. La empresa, la
+ * sucursal inicial y el super admin los crea `sembrarAdminInicial`.
  */
 export async function sembrarPlataforma(prisma: PrismaClient): Promise<void> {
   await prisma.$transaction(async (tx) => {
@@ -58,40 +57,19 @@ export async function sembrarPlataforma(prisma: PrismaClient): Promise<void> {
       });
     }
 
-    await tx.modulo.upsert({
-      where: { clave: MODULO_PLATAFORMA.clave },
-      create: MODULO_PLATAFORMA,
-      update: {
-        nombre: MODULO_PLATAFORMA.nombre,
-        descripcion: MODULO_PLATAFORMA.descripcion,
-        esBase: true,
-      },
-    });
+    const ahora = new Date();
+    const permisoIds = await sincronizarManifiesto(
+      tx,
+      PLATAFORMA_MANIFEST,
+      ahora,
+    );
+
+    // El módulo base queda activo desde la instalación.
     await tx.moduloActivo.upsert({
-      where: { moduloClave: MODULO_PLATAFORMA.clave },
-      create: { moduloClave: MODULO_PLATAFORMA.clave, activoDesde: new Date() },
+      where: { moduloClave: PLATAFORMA_MANIFEST.clave },
+      create: { moduloClave: PLATAFORMA_MANIFEST.clave, activoDesde: ahora },
       update: {},
     });
-
-    const permisoIds: number[] = [];
-    for (const p of PERMISOS_PLATAFORMA) {
-      const clave = `${p.recurso}.${p.accion}`;
-      const datos = {
-        moduloClave: MODULO_PLATAFORMA.clave,
-        recurso: p.recurso,
-        accion: p.accion,
-        descripcion: p.descripcion,
-        porSucursal: p.porSucursal,
-        requiereAutorizacion: p.requiereAutorizacion ?? false,
-        retiradoEn: null,
-      };
-      const permiso = await tx.permiso.upsert({
-        where: { clave },
-        create: { clave, ...datos },
-        update: datos,
-      });
-      permisoIds.push(permiso.id);
-    }
 
     const admin = await tx.rol.upsert({
       where: { nombre: ROL_ADMINISTRADOR.nombre },

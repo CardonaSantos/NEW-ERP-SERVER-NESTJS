@@ -61,13 +61,15 @@ tipadas que necesite (migración aditiva).
 ## Semilla (`npx prisma db seed`)
 
 Idempotente. Crea los catálogos fiscales, los 22 departamentos (código INE) con sus 340
-municipios, el módulo base `plataforma` activo, sus 9 permisos y el rol de sistema
-Administrador con todos ellos.
+municipios, el módulo base `plataforma` activo y sus 9 permisos (sincronizados desde
+`src/modules/plataforma/plataforma.manifest.ts`), y el rol de sistema Administrador con todos ellos.
 
-Decisión del dueño (15-dic-2026): la semilla también creará el **super admin inicial**, que luego
-crea a los demás usuarios. Correo y contraseña salen de variables de entorno (nunca del código) y la
-contraseña queda con `debeCambiarContrasena = true`. Se implementa junto con el submódulo
-`plataforma/usuario`; ahí se define cómo queda ligado a la empresa y a las sucursales.
+Super admin inicial (decisión del dueño, 15-dic-2026): si el `.env` trae `SEMILLA_EMPRESA_NIT`,
+`SEMILLA_EMPRESA_RAZON_SOCIAL`, `SEMILLA_ADMIN_CORREO` y `SEMILLA_ADMIN_CONTRASENA`, la semilla crea
+la Empresa, la sucursal `CENTRAL` (establecimiento SAT 1, Guatemala/Guatemala) y el usuario con rol
+Administrador en ella, con `debeCambiarContrasena = true`. Nada de eso vive en el código. Si el
+correo ya existe no lo toca (tampoco su contraseña). Después de sembrar se borra
+`SEMILLA_ADMIN_CONTRASENA` del `.env`.
 
 ## Pendiente por confirmar
 
