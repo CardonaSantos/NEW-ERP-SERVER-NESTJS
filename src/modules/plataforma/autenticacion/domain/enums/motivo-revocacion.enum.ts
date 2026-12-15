@@ -1,0 +1,9 @@
+/** Texto libre en la BD: agregar un motivo no requiere migración. */
+export enum MotivoRevocacion {
+  LOGOUT = 'LOGOUT',
+  REVOCADA_POR_USUARIO = 'REVOCADA_POR_USUARIO',
+  CERRAR_OTRAS = 'CERRAR_OTRAS',
+  REVOCADA_POR_ADMIN = 'REVOCADA_POR_ADMIN',
+  REUTILIZACION_REFRESH = 'REUTILIZACION_REFRESH',
+  CONTRASENA_CAMBIADA = 'CONTRASENA_CAMBIADA',
+}

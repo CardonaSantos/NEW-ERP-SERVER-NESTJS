@@ -6,6 +6,9 @@ import { ExcepcionesModule } from './common/excepciones/excepciones.module';
 import { RelojModule } from './common/reloj/reloj.module';
 import { TransaccionModule } from './common/transaccion/transaccion.module';
 import { SaludController } from './salud/salud.controller';
+import { AutorizacionModule } from './common/autorizacion/autorizacion.module';
+import { AutenticacionModule } from './modules/plataforma/autenticacion/autenticacion.module';
+import { PlataformaModule } from './modules/plataforma/plataforma.module';
 
 @Module({
   imports: [
@@ -19,6 +22,9 @@ import { SaludController } from './salud/salud.controller';
     RelojModule,
     // Global: unidad de trabajo (transacciones Prisma en los casos de uso).
     TransaccionModule,
+    // Global: cadena de guards (token y sesión → límite → licencia → permiso).
+    AutorizacionModule.forRoot({ imports: [AutenticacionModule] }),
+    PlataformaModule,
   ],
   controllers: [SaludController],
 })
