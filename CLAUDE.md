@@ -14,13 +14,18 @@ antes de que se escriba: **no empieces un módulo ni cambies el esquema sin su v
 
 ## Arquitectura
 
-- Todo módulo vive en `src/modules/<nombre>` con el árbol de `docs/estandar-hexagonal.md`
-  (copiado del CRM; manda ese documento).
+- Todo módulo vive en `src/modules/<contexto>/<submodulo>` con el árbol de
+  `docs/estandar-hexagonal.md` (v2.0, adaptado del CRM; manda ese documento). El contexto es
+  la unidad de licencia (`Modulo.clave`) y declara sus permisos en `<contexto>.manifest.ts`.
 - La lógica va en casos de uso de NestJS con transacciones Prisma (`UNIDAD_DE_TRABAJO`).
   **Sin procedimientos almacenados.** La BD aporta llaves, índices y `CHECK`.
 - `domain/` sin Nest ni Prisma; `application/` sin Prisma ni excepciones HTTP; Prisma solo en `infra/`.
 - Permisos con CASL (`@casl/ability`, `@casl/prisma`); toda ruta declara `@Public()`,
-  `@SoloAutenticado()` o `@Requiere('modulo.recurso.accion')`.
+  `@SoloAutenticado()` o `@Requiere(PERMISOS_<CONTEXTO>.<CLAVE>)`.
+- **Autorización centralizada** (§6 del estándar): token, sesión, licencia, permiso, sucursal y
+  PIN los revisa una sola vez la cadena global de guards. Los casos de uso no vuelven a revisar
+  rol ni permiso; solo reglas que dependen de los datos.
+- Ante la duda, se usa la convención conocida de NestJS, Prisma o CASL, no una pieza propia.
 
 ## Versiones
 
@@ -41,6 +46,9 @@ npx prisma generate
 npm run build
 npm run lint:check          # NO `npm run lint`: lleva --fix
 npm test                    # Jest 30, necesita Node 24.9+
+docker compose up -d        # Postgres 16 local (ver docker-compose.yml)
+npx prisma migrate deploy
+bash scripts/conformidad-hexagonal.sh <contexto>/<submodulo>
 ```
 
 ## Reglas
