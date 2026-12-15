@@ -6,6 +6,7 @@
 ///
 /// La lógica vive en los casos de uso de NestJS con transacciones Prisma.
 /// La BD solo aporta llaves, índices y restricciones (sin procedimientos).
+/// Sin columnas JSON: todo dato es una columna tipada o una tabla hija.
 ///
 /// [01] Plataforma: empresa, sucursales, geografía y catálogos fiscales
 /// [02] Plataforma: usuarios, roles y permisos
@@ -178,6 +179,7 @@ model Sucursal {
   intentosAuth       IntentoAutenticacion[]
   auditoriaSeguridad AuditoriaSeguridad[]
   perfilesPorDefecto PerfilUsuario[]
+  eventosOutbox      EventoOutbox[]
 }
 
 /// ======================================================================
@@ -242,6 +244,8 @@ model Usuario {
   codigosRecuperacion   CodigoRecuperacion[]
   tokensCuenta          TokenCuenta[]          @relation("TokenCuentaUsuario")
   tokensCuentaEmitidos  TokenCuenta[]          @relation("TokenCuentaCreadoPor")
+  eventosOutbox         EventoOutbox[]         @relation("EventoOutboxUsuario")
+  eventosOutboxActor    EventoOutbox[]         @relation("EventoOutboxActor")
   archivosSubidos       Archivo[]              @relation("ArchivoSubidoPor")
 
   @@index([activo])
@@ -447,6 +451,17 @@ model ModuloActivo {
 /// [04] SESIONES, TOKENS Y DISPOSITIVOS POS
 /// ======================================================================
 
+enum MetodoAutenticacion {
+  /// Correo y contraseña.
+  CONTRASENA
+  /// Código POS y PIN en un equipo autorizado.
+  PIN
+  /// Segundo factor TOTP.
+  TOTP
+  /// Código de recuperación del segundo factor.
+  CODIGO_RECUPERACION
+}
+
 enum PlataformaSesion {
   WEB
   ANDROID
@@ -474,9 +489,9 @@ model SesionUsuario {
   /// Android: id estable de la instalación de la app.
   instalacionId    String?
 
-  /// Métodos usados al entrar (claim `amr`): pwd, pin, otp.
-  metodosAutenticacion String[]
-  autenticadaEn        DateTime @default(now())
+  /// Métodos usados al entrar (claim `amr`).
+  metodosAutenticacion MetodoAutenticacion[]
+  autenticadaEn        DateTime              @default(now())
 
   ip        String?
   userAgent String?
@@ -678,9 +693,6 @@ model AuditoriaSeguridad {
 
   sucursalId Int?
 
-  antes   Json?
-  despues Json?
-
   ip        String?
   userAgent String?
 
@@ -689,11 +701,30 @@ model AuditoriaSeguridad {
   actorUsuario  Usuario?            @relation(fields: [actorUsuarioId], references: [id], onDelete: SetNull)
   actorOperador OperadorPlataforma? @relation(fields: [actorOperadorId], references: [id], onDelete: SetNull)
   sucursal      Sucursal?           @relation(fields: [sucursalId], references: [id], onDelete: SetNull)
+  cambios       AuditoriaCambio[]
 
   @@index([creadoEn])
   @@index([entidad, entidadId])
   @@index([actorUsuarioId, creadoEn])
   @@index([sucursalId, creadoEn])
+}
+
+/// Un campo que cambió en un evento de auditoría: antes y después como
+/// texto ya formateado para la bitácora (ej. campo 'rolId', '3', '5';
+/// campo 'permisos', 'caja.sesion.cerrar', null al quitar uno). Nunca
+/// guarda hashes, PIN ni contraseñas: esos cambios se registran solo con
+/// la acción (CONTRASENA_CAMBIADA, PIN_RESTABLECIDO). Solo inserción.
+model AuditoriaCambio {
+  id BigInt @id @default(autoincrement())
+
+  auditoriaId   BigInt
+  campo         String
+  valorAnterior String?
+  valorNuevo    String?
+
+  auditoria AuditoriaSeguridad @relation(fields: [auditoriaId], references: [id], onDelete: Restrict)
+
+  @@index([auditoriaId])
 }
 
 /// ======================================================================
@@ -793,22 +824,41 @@ model Archivo {
   sha256         String
 
   /// Solo imágenes.
-  ancho     Int?
-  alto      Int?
-  /// Miniaturas generadas: { "64": "clave", "256": "clave" }.
-  variantes Json?
+  ancho Int?
+  alto  Int?
 
   subidoPorId Int?
   creadoEn    DateTime  @default(now())
   /// Borrado lógico; un proceso de fondo borra el objeto del bucket.
   eliminadoEn DateTime?
 
-  subidoPor    Usuario?       @relation("ArchivoSubidoPor", fields: [subidoPorId], references: [id], onDelete: SetNull)
-  empresaLogo  Empresa?       @relation("EmpresaLogo")
-  perfilAvatar PerfilUsuario? @relation("PerfilAvatar")
+  subidoPor    Usuario?          @relation("ArchivoSubidoPor", fields: [subidoPorId], references: [id], onDelete: SetNull)
+  empresaLogo  Empresa?          @relation("EmpresaLogo")
+  perfilAvatar PerfilUsuario?    @relation("PerfilAvatar")
+  variantes    ArchivoVariante[]
 
   @@index([sha256])
   @@index([subidoPorId, creadoEn])
+}
+
+/// Miniatura generada de una imagen (ej. 64 y 256 px de ancho para el
+/// avatar). Se borra con su archivo.
+model ArchivoVariante {
+  id Int @id @default(autoincrement())
+
+  archivoId   String
+  /// Ancho en px; identifica la variante dentro del archivo.
+  ancho       Int
+  alto        Int
+  clave       String @unique
+  mimeType    String
+  tamanoBytes Int
+
+  creadoEn DateTime @default(now())
+
+  archivo Archivo @relation(fields: [archivoId], references: [id], onDelete: Cascade)
+
+  @@unique([archivoId, ancho])
 }
 
 /// ======================================================================
@@ -859,6 +909,23 @@ model TokenCuenta {
 /// [10] OUTBOX DE EVENTOS
 /// ======================================================================
 
+/// Un valor por efecto. Cada módulo de negocio agrega los suyos (migración
+/// aditiva) junto con las columnas tipadas que necesite.
+enum TipoEventoOutbox {
+  /// Enviar el correo de invitación (genera el TokenCuenta al entregar).
+  USUARIO_INVITADO
+  /// Enviar el enlace para restablecer la contraseña.
+  RESTABLECER_CONTRASENA_SOLICITADO
+  /// Enviar la confirmación al correo nuevo (correoDestino).
+  CAMBIO_CORREO_SOLICITADO
+  /// Avisar al admin que el PIN de un supervisor se bloqueó.
+  PIN_BLOQUEADO
+  /// Emitir permisos-actualizados por socket a la sala usuario:{id}.
+  PERMISOS_ACTUALIZADOS
+  /// Cerrar los sockets de una sesión revocada en todas las instancias.
+  SESION_REVOCADA
+}
+
 enum EstadoEventoOutbox {
   PENDIENTE
   PROCESANDO
@@ -874,12 +941,20 @@ enum EstadoEventoOutbox {
 model EventoOutbox {
   id BigInt @id @default(autoincrement())
 
-  /// 'plataforma.usuario.invitado', 'plataforma.pin.bloqueado'…
-  tipo    String
-  /// Datos mínimos para entregarlo (ids, no datos personales). Nunca
-  /// tokens ni contraseñas: el token de un enlace lo genera el proceso al
-  /// entregar el correo, y en la BD solo queda su hash en TokenCuenta.
-  payload Json
+  tipo TipoEventoOutbox
+
+  // --- Datos del efecto: columnas tipadas, solo las que el tipo usa ---
+  // Nunca tokens ni contraseñas: el token de un enlace lo genera el
+  // proceso al entregar el correo, y en la BD solo queda su hash.
+  /// A quién afecta (invitado, quien pidió restablecer, supervisor
+  /// bloqueado, usuario cuyos permisos cambiaron).
+  usuarioId      Int?
+  /// Quién lo provocó (el admin que invitó), si aplica.
+  actorUsuarioId Int?
+  /// Solo CAMBIO_CORREO_SOLICITADO.
+  correoDestino  String?
+  /// Solo SESION_REVOCADA.
+  sesionId       String?
 
   estado           EstadoEventoOutbox @default(PENDIENTE)
   intentos         Int                @default(0)
@@ -893,6 +968,10 @@ model EventoOutbox {
 
   creadoEn    DateTime  @default(now())
   procesadoEn DateTime?
+
+  usuario      Usuario?  @relation("EventoOutboxUsuario", fields: [usuarioId], references: [id], onDelete: Cascade)
+  actorUsuario Usuario?  @relation("EventoOutboxActor", fields: [actorUsuarioId], references: [id], onDelete: SetNull)
+  sucursal     Sucursal? @relation(fields: [sucursalId], references: [id], onDelete: SetNull)
 
   /// El proceso de fondo toma lotes con FOR UPDATE SKIP LOCKED.
   @@index([estado, proximoIntentoEn])

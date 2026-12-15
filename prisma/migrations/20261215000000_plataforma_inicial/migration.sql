@@ -8,10 +8,22 @@ CREATE TYPE "EstadoLicencia" AS ENUM ('ACTIVA', 'SUSPENDIDA');
 CREATE TYPE "TemaInterfaz" AS ENUM ('SISTEMA', 'CLARO', 'OSCURO');
 
 -- CreateEnum
+CREATE TYPE "MetodoAutenticacion" AS ENUM ('CONTRASENA', 'PIN', 'TOTP', 'CODIGO_RECUPERACION');
+
+-- CreateEnum
 CREATE TYPE "PlataformaSesion" AS ENUM ('WEB', 'ANDROID', 'POS');
 
 -- CreateEnum
 CREATE TYPE "TipoIntentoAutenticacion" AS ENUM ('LOGIN', 'LOGIN_POS', 'REFRESH', 'REAUTENTICACION', 'PIN', 'MFA', 'CONSOLA_LOGIN', 'CONSOLA_MFA');
+
+-- CreateEnum
+CREATE TYPE "TipoTokenCuenta" AS ENUM ('INVITACION', 'RESTABLECER_CONTRASENA', 'CAMBIAR_CORREO');
+
+-- CreateEnum
+CREATE TYPE "TipoEventoOutbox" AS ENUM ('USUARIO_INVITADO', 'RESTABLECER_CONTRASENA_SOLICITADO', 'CAMBIO_CORREO_SOLICITADO', 'PIN_BLOQUEADO', 'PERMISOS_ACTUALIZADOS', 'SESION_REVOCADA');
+
+-- CreateEnum
+CREATE TYPE "EstadoEventoOutbox" AS ENUM ('PENDIENTE', 'PROCESANDO', 'PROCESADO', 'FALLIDO');
 
 -- CreateTable
 CREATE TABLE "Empresa" (
@@ -82,7 +94,7 @@ CREATE TABLE "Departamento" (
 CREATE TABLE "Municipio" (
     "id" SERIAL NOT NULL,
     "departamentoId" INTEGER NOT NULL,
-    "codigo" TEXT NOT NULL,
+    "codigo" TEXT,
     "nombre" TEXT NOT NULL,
 
     CONSTRAINT "Municipio_pkey" PRIMARY KEY ("id")
@@ -113,9 +125,10 @@ CREATE TABLE "Usuario" (
     "id" SERIAL NOT NULL,
     "correo" TEXT NOT NULL,
     "nombre" TEXT NOT NULL,
-    "contrasenaHash" TEXT NOT NULL,
-    "contrasenaActualizadaEn" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "contrasenaHash" TEXT,
+    "contrasenaActualizadaEn" TIMESTAMP(3),
     "debeCambiarContrasena" BOOLEAN NOT NULL DEFAULT false,
+    "correoVerificadoEn" TIMESTAMP(3),
     "codigoPos" TEXT,
     "pinHash" TEXT,
     "pinActualizadoEn" TIMESTAMP(3),
@@ -260,7 +273,7 @@ CREATE TABLE "SesionUsuario" (
     "sucursalActivaId" INTEGER,
     "dispositivoPosId" INTEGER,
     "instalacionId" TEXT,
-    "metodosAutenticacion" TEXT[],
+    "metodosAutenticacion" "MetodoAutenticacion"[],
     "autenticadaEn" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "ip" TEXT,
     "userAgent" TEXT,
@@ -354,13 +367,22 @@ CREATE TABLE "AuditoriaSeguridad" (
     "entidad" TEXT NOT NULL,
     "entidadId" TEXT NOT NULL,
     "sucursalId" INTEGER,
-    "antes" JSONB,
-    "despues" JSONB,
     "ip" TEXT,
     "userAgent" TEXT,
     "creadoEn" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "AuditoriaSeguridad_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "AuditoriaCambio" (
+    "id" BIGSERIAL NOT NULL,
+    "auditoriaId" BIGINT NOT NULL,
+    "campo" TEXT NOT NULL,
+    "valorAnterior" TEXT,
+    "valorNuevo" TEXT,
+
+    CONSTRAINT "AuditoriaCambio_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -420,12 +442,62 @@ CREATE TABLE "Archivo" (
     "sha256" TEXT NOT NULL,
     "ancho" INTEGER,
     "alto" INTEGER,
-    "variantes" JSONB,
     "subidoPorId" INTEGER,
     "creadoEn" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "eliminadoEn" TIMESTAMP(3),
 
     CONSTRAINT "Archivo_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "ArchivoVariante" (
+    "id" SERIAL NOT NULL,
+    "archivoId" TEXT NOT NULL,
+    "ancho" INTEGER NOT NULL,
+    "alto" INTEGER NOT NULL,
+    "clave" TEXT NOT NULL,
+    "mimeType" TEXT NOT NULL,
+    "tamanoBytes" INTEGER NOT NULL,
+    "creadoEn" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "ArchivoVariante_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "TokenCuenta" (
+    "id" SERIAL NOT NULL,
+    "tipo" "TipoTokenCuenta" NOT NULL,
+    "usuarioId" INTEGER NOT NULL,
+    "tokenHash" TEXT NOT NULL,
+    "correoDestino" TEXT,
+    "creadoPorId" INTEGER,
+    "ip" TEXT,
+    "creadoEn" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "expiraEn" TIMESTAMP(3) NOT NULL,
+    "usadoEn" TIMESTAMP(3),
+    "revocadoEn" TIMESTAMP(3),
+
+    CONSTRAINT "TokenCuenta_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "EventoOutbox" (
+    "id" BIGSERIAL NOT NULL,
+    "tipo" "TipoEventoOutbox" NOT NULL,
+    "usuarioId" INTEGER,
+    "actorUsuarioId" INTEGER,
+    "correoDestino" TEXT,
+    "sesionId" TEXT,
+    "estado" "EstadoEventoOutbox" NOT NULL DEFAULT 'PENDIENTE',
+    "intentos" INTEGER NOT NULL DEFAULT 0,
+    "proximoIntentoEn" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "ultimoError" TEXT,
+    "claveIdempotencia" TEXT,
+    "sucursalId" INTEGER,
+    "creadoEn" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "procesadoEn" TIMESTAMP(3),
+
+    CONSTRAINT "EventoOutbox_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateIndex
@@ -561,6 +633,9 @@ CREATE INDEX "AuditoriaSeguridad_actorUsuarioId_creadoEn_idx" ON "AuditoriaSegur
 CREATE INDEX "AuditoriaSeguridad_sucursalId_creadoEn_idx" ON "AuditoriaSeguridad"("sucursalId", "creadoEn");
 
 -- CreateIndex
+CREATE INDEX "AuditoriaCambio_auditoriaId_idx" ON "AuditoriaCambio"("auditoriaId");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "OperadorPlataforma_correo_key" ON "OperadorPlataforma"("correo");
 
 -- CreateIndex
@@ -586,6 +661,30 @@ CREATE INDEX "Archivo_sha256_idx" ON "Archivo"("sha256");
 
 -- CreateIndex
 CREATE INDEX "Archivo_subidoPorId_creadoEn_idx" ON "Archivo"("subidoPorId", "creadoEn");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "ArchivoVariante_clave_key" ON "ArchivoVariante"("clave");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "ArchivoVariante_archivoId_ancho_key" ON "ArchivoVariante"("archivoId", "ancho");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "TokenCuenta_tokenHash_key" ON "TokenCuenta"("tokenHash");
+
+-- CreateIndex
+CREATE INDEX "TokenCuenta_usuarioId_tipo_usadoEn_idx" ON "TokenCuenta"("usuarioId", "tipo", "usadoEn");
+
+-- CreateIndex
+CREATE INDEX "TokenCuenta_expiraEn_idx" ON "TokenCuenta"("expiraEn");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "EventoOutbox_claveIdempotencia_key" ON "EventoOutbox"("claveIdempotencia");
+
+-- CreateIndex
+CREATE INDEX "EventoOutbox_estado_proximoIntentoEn_idx" ON "EventoOutbox"("estado", "proximoIntentoEn");
+
+-- CreateIndex
+CREATE INDEX "EventoOutbox_creadoEn_idx" ON "EventoOutbox"("creadoEn");
 
 -- AddForeignKey
 ALTER TABLE "Empresa" ADD CONSTRAINT "Empresa_planId_fkey" FOREIGN KEY ("planId") REFERENCES "Plan"("id") ON DELETE SET NULL ON UPDATE CASCADE;
@@ -720,6 +819,9 @@ ALTER TABLE "AuditoriaSeguridad" ADD CONSTRAINT "AuditoriaSeguridad_actorOperado
 ALTER TABLE "AuditoriaSeguridad" ADD CONSTRAINT "AuditoriaSeguridad_sucursalId_fkey" FOREIGN KEY ("sucursalId") REFERENCES "Sucursal"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
+ALTER TABLE "AuditoriaCambio" ADD CONSTRAINT "AuditoriaCambio_auditoriaId_fkey" FOREIGN KEY ("auditoriaId") REFERENCES "AuditoriaSeguridad"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE "SesionOperador" ADD CONSTRAINT "SesionOperador_operadorId_fkey" FOREIGN KEY ("operadorId") REFERENCES "OperadorPlataforma"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
@@ -730,6 +832,24 @@ ALTER TABLE "CodigoRecuperacion" ADD CONSTRAINT "CodigoRecuperacion_operadorId_f
 
 -- AddForeignKey
 ALTER TABLE "Archivo" ADD CONSTRAINT "Archivo_subidoPorId_fkey" FOREIGN KEY ("subidoPorId") REFERENCES "Usuario"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "ArchivoVariante" ADD CONSTRAINT "ArchivoVariante_archivoId_fkey" FOREIGN KEY ("archivoId") REFERENCES "Archivo"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "TokenCuenta" ADD CONSTRAINT "TokenCuenta_usuarioId_fkey" FOREIGN KEY ("usuarioId") REFERENCES "Usuario"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "TokenCuenta" ADD CONSTRAINT "TokenCuenta_creadoPorId_fkey" FOREIGN KEY ("creadoPorId") REFERENCES "Usuario"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "EventoOutbox" ADD CONSTRAINT "EventoOutbox_usuarioId_fkey" FOREIGN KEY ("usuarioId") REFERENCES "Usuario"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "EventoOutbox" ADD CONSTRAINT "EventoOutbox_actorUsuarioId_fkey" FOREIGN KEY ("actorUsuarioId") REFERENCES "Usuario"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "EventoOutbox" ADD CONSTRAINT "EventoOutbox_sucursalId_fkey" FOREIGN KEY ("sucursalId") REFERENCES "Sucursal"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 
 -- ---------------------------------------------------------------------
@@ -768,29 +888,62 @@ ALTER TABLE "CodigoRecuperacion" ADD CONSTRAINT "CodigoRecuperacion_un_duenio"
 ALTER TABLE "Archivo" ADD CONSTRAINT "Archivo_medidas_validas"
   CHECK ("tamanoBytes" >= 0 AND ("ancho" IS NULL OR "ancho" > 0) AND ("alto" IS NULL OR "alto" > 0));
 
+-- Solo el cambio de correo lleva correo destino, y siempre lo lleva.
+ALTER TABLE "TokenCuenta" ADD CONSTRAINT "TokenCuenta_correo_destino"
+  CHECK (("tipo" = 'CAMBIAR_CORREO') = ("correoDestino" IS NOT NULL));
+
+-- Un token no puede estar usado y revocado a la vez.
+ALTER TABLE "TokenCuenta" ADD CONSTRAINT "TokenCuenta_usado_o_revocado"
+  CHECK ("usadoEn" IS NULL OR "revocadoEn" IS NULL);
+
+ALTER TABLE "EventoOutbox" ADD CONSTRAINT "EventoOutbox_intentos_validos"
+  CHECK ("intentos" >= 0);
+
+ALTER TABLE "ArchivoVariante" ADD CONSTRAINT "ArchivoVariante_medidas_validas"
+  CHECK ("ancho" > 0 AND "alto" > 0 AND "tamanoBytes" >= 0);
+
+-- Cada tipo de evento lleva los datos que necesita, y solo esos.
+ALTER TABLE "EventoOutbox" ADD CONSTRAINT "EventoOutbox_datos_por_tipo"
+  CHECK (
+    ("tipo" = 'CAMBIO_CORREO_SOLICITADO') = ("correoDestino" IS NOT NULL)
+    AND ("tipo" = 'SESION_REVOCADA') = ("sesionId" IS NOT NULL)
+    AND ("tipo" NOT IN ('USUARIO_INVITADO', 'RESTABLECER_CONTRASENA_SOLICITADO',
+                         'CAMBIO_CORREO_SOLICITADO', 'PIN_BLOQUEADO',
+                         'PERMISOS_ACTUALIZADOS') OR "usuarioId" IS NOT NULL)
+  );
+
 -- ---------------------------------------------------------------------
--- AuditoriaSeguridad es solo inserción. Este guard rechaza UPDATE y
--- DELETE aunque alguien lo intente desde el código o una consola SQL.
--- No contiene lógica de negocio. Las FK con SET NULL hacia el actor se
--- quitan del alcance del guard: borrar un usuario no debe fallar.
+-- La auditoría es solo inserción. Estos guards rechazan UPDATE y DELETE
+-- aunque alguien lo intente desde el código o una consola SQL. No tienen
+-- lógica de negocio. En AuditoriaSeguridad solo se deja pasar el
+-- SET NULL de las llaves foráneas cuando se borra un actor o sucursal.
 -- ---------------------------------------------------------------------
 CREATE FUNCTION "auditoria_solo_insercion"() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
-  IF TG_OP = 'UPDATE'
-     AND NEW."accion" = OLD."accion"
-     AND NEW."entidad" = OLD."entidad"
-     AND NEW."entidadId" = OLD."entidadId"
-     AND NEW."antes" IS NOT DISTINCT FROM OLD."antes"
-     AND NEW."despues" IS NOT DISTINCT FROM OLD."despues"
-     AND NEW."creadoEn" = OLD."creadoEn" THEN
-    -- Solo cambió una referencia por ON DELETE SET NULL.
-    RETURN NEW;
+  IF TG_OP = 'UPDATE' AND TG_TABLE_NAME = 'AuditoriaSeguridad' THEN
+    IF NEW."id" = OLD."id"
+       AND NEW."accion" = OLD."accion"
+       AND NEW."entidad" = OLD."entidad"
+       AND NEW."entidadId" = OLD."entidadId"
+       AND NEW."creadoEn" = OLD."creadoEn"
+       AND NEW."ip" IS NOT DISTINCT FROM OLD."ip"
+       AND NEW."userAgent" IS NOT DISTINCT FROM OLD."userAgent"
+       AND (NEW."actorUsuarioId" IS NOT DISTINCT FROM OLD."actorUsuarioId" OR NEW."actorUsuarioId" IS NULL)
+       AND (NEW."actorOperadorId" IS NOT DISTINCT FROM OLD."actorOperadorId" OR NEW."actorOperadorId" IS NULL)
+       AND (NEW."sucursalId" IS NOT DISTINCT FROM OLD."sucursalId" OR NEW."sucursalId" IS NULL) THEN
+      -- Solo se anuló una referencia por ON DELETE SET NULL.
+      RETURN NEW;
+    END IF;
   END IF;
-  RAISE EXCEPTION 'AuditoriaSeguridad es solo inserción (%).', TG_OP;
+  RAISE EXCEPTION '% es solo inserción (%).', TG_TABLE_NAME, TG_OP;
 END;
 $$;
 
 CREATE TRIGGER "AuditoriaSeguridad_solo_insercion"
   BEFORE UPDATE OR DELETE ON "AuditoriaSeguridad"
+  FOR EACH ROW EXECUTE FUNCTION "auditoria_solo_insercion"();
+
+CREATE TRIGGER "AuditoriaCambio_solo_insercion"
+  BEFORE UPDATE OR DELETE ON "AuditoriaCambio"
   FOR EACH ROW EXECUTE FUNCTION "auditoria_solo_insercion"();

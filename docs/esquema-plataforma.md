@@ -1,7 +1,7 @@
 # Esquema de Plataforma (auth, perfil y archivos)
 
 Diseño aprobado por el dueño el 12-dic-2026. Fuente: `prisma/schema.prisma`,
-migraciones `20261212000000_plataforma_inicial` y `20261215000000_plataforma_cuentas_outbox`.
+migración única `20261215000000_plataforma_inicial`.
 
 | Sección | Tablas |
 |---|---|
@@ -11,11 +11,25 @@ migraciones `20261212000000_plataforma_inicial` y `20261215000000_plataforma_cue
 | Módulos | Modulo, Plan, PlanModulo, ModuloActivo |
 | Sesiones | SesionUsuario, RefreshToken, DispositivoPos |
 | PIN de supervisor | Autorizacion |
-| Bitácora | IntentoAutenticacion, AuditoriaSeguridad |
+| Bitácora | IntentoAutenticacion, AuditoriaSeguridad, AuditoriaCambio |
 | Consola | OperadorPlataforma, SesionOperador, CodigoRecuperacion |
-| Archivos | Archivo (metadatos; el binario vive en el bucket) |
+| Archivos | Archivo (metadatos; el binario vive en el bucket), ArchivoVariante (miniaturas) |
 | Cuentas | TokenCuenta (invitación, restablecer contraseña, cambiar correo) |
-| Outbox | EventoOutbox (correos y avisos con reintentos, en la misma transacción) |
+| Outbox | EventoOutbox (correos y avisos con reintentos, en la misma transacción; tipo enum y columnas tipadas) |
+
+## Sin columnas JSON
+
+Todo dato es una columna tipada o una tabla hija, para que la BD lo controle:
+
+| En vez de JSON | Se usa |
+|---|---|
+| Antes y después en la auditoría | `AuditoriaCambio`: una fila por campo con valor anterior y nuevo como texto |
+| Miniaturas de una imagen | `ArchivoVariante`: una fila por tamaño |
+| Datos de un evento del outbox | `TipoEventoOutbox` (enum) y columnas `usuarioId`, `actorUsuarioId`, `correoDestino`, `sesionId`, `sucursalId`, con un `CHECK` por tipo |
+| Métodos de autenticación de la sesión | Arreglo del enum `MetodoAutenticacion` |
+
+Un módulo de negocio que agregue eventos al outbox suma valores al enum y las columnas
+tipadas que necesite (migración aditiva).
 
 ## Restricciones en la BD (sin lógica de negocio)
 
@@ -26,7 +40,9 @@ migraciones `20261212000000_plataforma_inicial` y `20261215000000_plataforma_cue
 - `SesionUsuario`: una sesión POS exige `dispositivoPosId`.
 - `CodigoRecuperacion`: pertenece a un usuario o a un operador, nunca a ambos.
 - `TokenCuenta`: solo CAMBIAR_CORREO lleva `correoDestino`; un token no está usado y revocado a la vez.
-- `AuditoriaSeguridad`: un trigger rechaza UPDATE y DELETE. Solo deja pasar el
+- `EventoOutbox`: cada tipo lleva sus datos (`correoDestino` solo en cambio de correo, `sesionId` solo en sesión revocada, `usuarioId` en los de usuario).
+- `ArchivoVariante`: medidas positivas.
+- `AuditoriaSeguridad` y `AuditoriaCambio`: un trigger rechaza UPDATE y DELETE. Solo deja pasar el
   `SET NULL` de las llaves foráneas cuando se borra un actor.
 
 ## Flujos de cuenta
