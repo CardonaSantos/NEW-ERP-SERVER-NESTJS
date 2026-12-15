@@ -189,3 +189,37 @@ export function idRequerido(
 ): number {
   return enteroEnRango(valor, campo, 1, 2_147_483_647, error);
 }
+
+/** Número con rango (inclusive); null si no viene. */
+export function decimalOpcional(
+  valor: number | null | undefined,
+  campo: string,
+  min: number,
+  max: number,
+  error: FabricaError,
+): number | null {
+  if (valor === null || valor === undefined) return null;
+  if (typeof valor !== 'number' || !Number.isFinite(valor)) {
+    throw error(`${campo} debe ser un número.`);
+  }
+  if (valor < min || valor > max) {
+    throw error(`${campo} debe estar entre ${min} y ${max}.`);
+  }
+  return valor;
+}
+
+const COLOR = /^#[0-9A-Fa-f]{6}$/;
+
+/** Color #RRGGBB; vacío o nulo queda en null. */
+export function colorOpcional(
+  valor: string | null | undefined,
+  campo: string,
+  error: FabricaError,
+): string | null {
+  if (valor === null || valor === undefined) return null;
+  const limpio = valor.trim();
+  if (!limpio) return null;
+  if (!COLOR.test(limpio))
+    throw error(`${campo} debe tener el formato #RRGGBB.`);
+  return limpio;
+}

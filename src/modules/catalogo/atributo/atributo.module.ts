@@ -15,10 +15,14 @@ import { AtributoPrismaQuery } from './infra/prisma/atributo-prisma.query';
 import { AtributoPrismaRepository } from './infra/prisma/atributo-prisma.repository';
 import { AtributoController } from './presentation/http/atributo.controller';
 import { ATRIBUTO } from './public/atributo.facade.port';
+import { ReemplazarValoresAtributoUseCase } from './application/use-cases/reemplazar-valores-atributo.use-case';
+import { ATRIBUTO_VALOR_REPOSITORY } from './domain/ports/atributo-valor-repository.port';
+import { AtributoValorPrismaRepository } from './infra/prisma/atributo-valor-prisma.repository';
+import { AtributoValorController } from './presentation/http/atributo-valor.controller';
 
 @Module({
   imports: [AuditoriaModule],
-  controllers: [AtributoController],
+  controllers: [AtributoController, AtributoValorController],
   providers: [
     // Casos de uso
     ListarAtributoUseCase,
@@ -27,10 +31,15 @@ import { ATRIBUTO } from './public/atributo.facade.port';
     ActualizarAtributoUseCase,
     ComprobarAtributoDisponiblesUseCase,
     CambiarEstadoAtributoUseCase,
+    ReemplazarValoresAtributoUseCase,
     // Fachada
     AtributoFacade,
     { provide: ATRIBUTO, useExisting: AtributoFacade },
     // Adaptadores
+    {
+      provide: ATRIBUTO_VALOR_REPOSITORY,
+      useClass: AtributoValorPrismaRepository,
+    },
     { provide: ATRIBUTO_REPOSITORY, useClass: AtributoPrismaRepository },
     { provide: ATRIBUTO_QUERY, useClass: AtributoPrismaQuery },
   ],

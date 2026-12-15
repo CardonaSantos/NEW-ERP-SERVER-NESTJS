@@ -1,5 +1,7 @@
 import {
   codigoEnMayusculas,
+  colorOpcional,
+  decimalOpcional,
   correoOpcional,
   enteroOpcional,
   enumValido,
@@ -98,5 +100,18 @@ describe('texto', () => {
   it('idRequerido exige un entero positivo', () => {
     expect(idRequerido(3, 'La categoría', error)).toBe(3);
     expect(() => idRequerido(0, 'La categoría', error)).toThrow();
+  });
+
+  it('decimalOpcional valida el rango', () => {
+    expect(decimalOpcional(null, 'La latitud', -90, 90, error)).toBeNull();
+    expect(decimalOpcional(14.6, 'La latitud', -90, 90, error)).toBe(14.6);
+    expect(() => decimalOpcional(95, 'La latitud', -90, 90, error)).toThrow();
+    expect(() => decimalOpcional(NaN, 'La latitud', -90, 90, error)).toThrow();
+  });
+
+  it('colorOpcional exige #RRGGBB', () => {
+    expect(colorOpcional(' #1a1a1a ', 'El color', error)).toBe('#1a1a1a');
+    expect(colorOpcional('', 'El color', error)).toBeNull();
+    expect(() => colorOpcional('rojo', 'El color', error)).toThrow();
   });
 });

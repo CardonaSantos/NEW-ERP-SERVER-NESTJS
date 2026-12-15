@@ -15,10 +15,27 @@ import { ClientePrismaQuery } from './infra/prisma/cliente-prisma.query';
 import { ClientePrismaRepository } from './infra/prisma/cliente-prisma.repository';
 import { ClienteController } from './presentation/http/cliente.controller';
 import { CLIENTE } from './public/cliente.facade.port';
+import { ReemplazarContactosClienteUseCase } from './application/use-cases/reemplazar-contactos-cliente.use-case';
+import { CLIENTE_CONTACTO_REPOSITORY } from './domain/ports/cliente-contacto-repository.port';
+import { ClienteContactoPrismaRepository } from './infra/prisma/cliente-contacto-prisma.repository';
+import { ClienteContactoController } from './presentation/http/cliente-contacto.controller';
+import { ReemplazarDireccionesClienteUseCase } from './application/use-cases/reemplazar-direcciones-cliente.use-case';
+import { CLIENTE_DIRECCION_REPOSITORY } from './domain/ports/cliente-direccion-repository.port';
+import { ClienteDireccionPrismaRepository } from './infra/prisma/cliente-direccion-prisma.repository';
+import { ClienteDireccionController } from './presentation/http/cliente-direccion.controller';
+import { ReemplazarDocumentosClienteUseCase } from './application/use-cases/reemplazar-documentos-cliente.use-case';
+import { CLIENTE_DOCUMENTO_REPOSITORY } from './domain/ports/cliente-documento-repository.port';
+import { ClienteDocumentoPrismaRepository } from './infra/prisma/cliente-documento-prisma.repository';
+import { ClienteDocumentoController } from './presentation/http/cliente-documento.controller';
 
 @Module({
   imports: [AuditoriaModule],
-  controllers: [ClienteController],
+  controllers: [
+    ClienteController,
+    ClienteContactoController,
+    ClienteDireccionController,
+    ClienteDocumentoController,
+  ],
   providers: [
     // Casos de uso
     ListarClienteUseCase,
@@ -27,10 +44,25 @@ import { CLIENTE } from './public/cliente.facade.port';
     ActualizarClienteUseCase,
     ComprobarClienteDisponiblesUseCase,
     CambiarEstadoClienteUseCase,
+    ReemplazarContactosClienteUseCase,
+    ReemplazarDireccionesClienteUseCase,
+    ReemplazarDocumentosClienteUseCase,
     // Fachada
     ClienteFacade,
     { provide: CLIENTE, useExisting: ClienteFacade },
     // Adaptadores
+    {
+      provide: CLIENTE_DOCUMENTO_REPOSITORY,
+      useClass: ClienteDocumentoPrismaRepository,
+    },
+    {
+      provide: CLIENTE_DIRECCION_REPOSITORY,
+      useClass: ClienteDireccionPrismaRepository,
+    },
+    {
+      provide: CLIENTE_CONTACTO_REPOSITORY,
+      useClass: ClienteContactoPrismaRepository,
+    },
     { provide: CLIENTE_REPOSITORY, useClass: ClientePrismaRepository },
     { provide: CLIENTE_QUERY, useClass: ClientePrismaQuery },
   ],

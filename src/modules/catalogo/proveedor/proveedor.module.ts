@@ -15,10 +15,22 @@ import { ProveedorPrismaQuery } from './infra/prisma/proveedor-prisma.query';
 import { ProveedorPrismaRepository } from './infra/prisma/proveedor-prisma.repository';
 import { ProveedorController } from './presentation/http/proveedor.controller';
 import { PROVEEDOR } from './public/proveedor.facade.port';
+import { ReemplazarContactosProveedorUseCase } from './application/use-cases/reemplazar-contactos-proveedor.use-case';
+import { PROVEEDOR_CONTACTO_REPOSITORY } from './domain/ports/proveedor-contacto-repository.port';
+import { ProveedorContactoPrismaRepository } from './infra/prisma/proveedor-contacto-prisma.repository';
+import { ProveedorContactoController } from './presentation/http/proveedor-contacto.controller';
+import { ReemplazarCuentasProveedorUseCase } from './application/use-cases/reemplazar-cuentas-proveedor.use-case';
+import { PROVEEDOR_CUENTA_REPOSITORY } from './domain/ports/proveedor-cuenta-repository.port';
+import { ProveedorCuentaPrismaRepository } from './infra/prisma/proveedor-cuenta-prisma.repository';
+import { ProveedorCuentaController } from './presentation/http/proveedor-cuenta.controller';
 
 @Module({
   imports: [AuditoriaModule],
-  controllers: [ProveedorController],
+  controllers: [
+    ProveedorController,
+    ProveedorContactoController,
+    ProveedorCuentaController,
+  ],
   providers: [
     // Casos de uso
     ListarProveedorUseCase,
@@ -27,10 +39,20 @@ import { PROVEEDOR } from './public/proveedor.facade.port';
     ActualizarProveedorUseCase,
     ComprobarProveedorDisponiblesUseCase,
     CambiarEstadoProveedorUseCase,
+    ReemplazarContactosProveedorUseCase,
+    ReemplazarCuentasProveedorUseCase,
     // Fachada
     ProveedorFacade,
     { provide: PROVEEDOR, useExisting: ProveedorFacade },
     // Adaptadores
+    {
+      provide: PROVEEDOR_CUENTA_REPOSITORY,
+      useClass: ProveedorCuentaPrismaRepository,
+    },
+    {
+      provide: PROVEEDOR_CONTACTO_REPOSITORY,
+      useClass: ProveedorContactoPrismaRepository,
+    },
     { provide: PROVEEDOR_REPOSITORY, useClass: ProveedorPrismaRepository },
     { provide: PROVEEDOR_QUERY, useClass: ProveedorPrismaQuery },
   ],
