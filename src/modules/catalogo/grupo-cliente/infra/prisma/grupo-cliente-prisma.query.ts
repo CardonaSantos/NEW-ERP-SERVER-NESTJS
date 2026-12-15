@@ -1,0 +1,85 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+
+import {
+  aDesplazamiento,
+  crearResultadoPaginado,
+  ResultadoPaginado,
+} from 'src/common/hexagonal/paginacion';
+import { PrismaTransaccional } from 'src/common/transaccion/prisma-transaccional.service';
+
+import {
+  GrupoClienteDetalle,
+  GrupoClienteFiltros,
+} from '../../application/queries/grupo-cliente.read-model';
+import { GrupoClienteQueryPort } from '../../application/queries/grupo-cliente-query.port';
+import { OrdenGrupoCliente } from '../../domain/enums/orden-grupo-cliente.enum';
+
+const ORDEN: Record<
+  OrdenGrupoCliente,
+  (dir: Prisma.SortOrder) => Prisma.GrupoClienteOrderByWithRelationInput
+> = {
+  [OrdenGrupoCliente.NOMBRE]: (dir) => ({ nombre: dir }),
+  [OrdenGrupoCliente.CREADO_EN]: (dir) => ({ creadoEn: dir }),
+};
+
+const SELECT = {
+  id: true,
+  nombre: true,
+  descripcion: true,
+  activo: true,
+  creadoEn: true,
+  actualizadoEn: true,
+} satisfies Prisma.GrupoClienteSelect;
+
+@Injectable()
+export class GrupoClientePrismaQuery implements GrupoClienteQueryPort {
+  constructor(private readonly transaccional: PrismaTransaccional) {}
+
+  async findMany(
+    filtros: GrupoClienteFiltros,
+  ): Promise<ResultadoPaginado<GrupoClienteDetalle>> {
+    const where = this.construirWhere(filtros);
+
+    const [filas, total] = await this.transaccional.ejecutar(async () => {
+      const db = this.transaccional.cliente;
+      return Promise.all([
+        db.grupoCliente.findMany({
+          where,
+          orderBy: [ORDEN[filtros.sortBy](filtros.sortDir), { id: 'asc' }],
+          ...aDesplazamiento(filtros),
+          select: SELECT,
+        }),
+        db.grupoCliente.count({ where }),
+      ]);
+    });
+
+    return crearResultadoPaginado(filas, total, filtros);
+  }
+
+  findDetail(id: number): Promise<GrupoClienteDetalle | null> {
+    return this.transaccional.cliente.grupoCliente.findUnique({
+      where: { id },
+      select: SELECT,
+    });
+  }
+
+  contarDisponibles(ids: number[]): Promise<number> {
+    return this.transaccional.cliente.grupoCliente.count({
+      where: { id: { in: ids }, activo: true },
+    });
+  }
+
+  private construirWhere(
+    f: GrupoClienteFiltros,
+  ): Prisma.GrupoClienteWhereInput {
+    return {
+      ...(f.activo !== null ? { activo: f.activo } : {}),
+      ...(f.search
+        ? {
+            OR: [{ nombre: { contains: f.search, mode: 'insensitive' } }],
+          }
+        : {}),
+    };
+  }
+}
