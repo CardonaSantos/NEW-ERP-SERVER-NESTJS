@@ -20,7 +20,7 @@
     "skipLibCheck": true,
 
     "strict": false,
-    "types": ["node", "jest"],
+    "types": ["node", "jest", "multer"],
 
     "strictNullChecks": false,
     "noImplicitAny": false,

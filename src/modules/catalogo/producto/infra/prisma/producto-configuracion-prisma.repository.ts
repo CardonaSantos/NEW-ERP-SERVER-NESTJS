@@ -11,6 +11,7 @@ import {
 import {
   AtributoDelProducto,
   Componente,
+  ImagenDeProducto,
   llaveDeCombinacion,
   UnidadAlterna,
   ValorDeVariante,
@@ -48,6 +49,23 @@ export class ProductoConfiguracionPrismaRepository
         data: etiquetaIds.map((etiquetaId) => ({ productoId, etiquetaId })),
       });
     });
+  }
+
+  reemplazarImagenes(productoId: number, items: ImagenDeProducto[]) {
+    return conReferencias(async () => {
+      await this.db.productoImagen.deleteMany({ where: { productoId } });
+      await this.db.productoImagen.createMany({
+        data: items.map((i) => ({ productoId, ...i })),
+      });
+    });
+  }
+
+  async archivoIdsDeImagenes(productoId: number) {
+    const filas = await this.db.productoImagen.findMany({
+      where: { productoId },
+      select: { archivoId: true },
+    });
+    return filas.map((f) => f.archivoId);
   }
 
   reemplazarUnidades(productoId: number, items: UnidadAlterna[]) {

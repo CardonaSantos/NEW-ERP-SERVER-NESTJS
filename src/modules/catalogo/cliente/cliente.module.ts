@@ -1,3 +1,8 @@
+import { ArchivoModule } from 'src/modules/plataforma/archivo/archivo.module';
+import { ReemplazarClienteArchivosUseCase } from './application/use-cases/reemplazar-archivos-cliente.use-case';
+import { CLIENTE_ARCHIVO_REPOSITORY } from './domain/ports/cliente-archivo-repository.port';
+import { ClienteArchivoPrismaRepository } from './infra/prisma/cliente-archivo-prisma.repository';
+import { ClienteArchivoController } from './presentation/http/cliente-archivo.controller';
 import { Module } from '@nestjs/common';
 
 import { AuditoriaModule } from 'src/modules/plataforma/auditoria/auditoria.module';
@@ -30,14 +35,16 @@ import { ClienteDocumentoPrismaRepository } from './infra/prisma/cliente-documen
 import { ClienteDocumentoController } from './presentation/http/cliente-documento.controller';
 
 @Module({
-  imports: [AuditoriaModule],
+  imports: [ArchivoModule, AuditoriaModule],
   controllers: [
+    ClienteArchivoController,
     ClienteController,
     ClienteContactoController,
     ClienteDireccionController,
     ClienteDocumentoController,
   ],
   providers: [
+    ReemplazarClienteArchivosUseCase,
     // Casos de uso
     ListarClienteUseCase,
     ObtenerClienteUseCase,
@@ -53,6 +60,10 @@ import { ClienteDocumentoController } from './presentation/http/cliente-document
     ClienteFacade,
     { provide: CLIENTE, useExisting: ClienteFacade },
     // Adaptadores
+    {
+      provide: CLIENTE_ARCHIVO_REPOSITORY,
+      useClass: ClienteArchivoPrismaRepository,
+    },
     {
       provide: CLIENTE_DOCUMENTO_REPOSITORY,
       useClass: ClienteDocumentoPrismaRepository,

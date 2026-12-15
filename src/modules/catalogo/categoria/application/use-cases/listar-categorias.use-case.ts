@@ -1,13 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import {
+  ARCHIVO,
+  ArchivoFacadePort,
+} from 'src/modules/plataforma/archivo/public/archivo.facade.port';
+import { porId } from '../../../archivo-vista';
+import { CategoriaVista } from '../queries/categoria-vista';
+import {
   DireccionOrden,
   normalizarPaginacion,
   ResultadoPaginado,
 } from 'src/common/hexagonal/paginacion';
 
 import { OrdenCategoria } from '../../domain/enums/orden-categoria.enum';
-import { CategoriaDetalle } from '../queries/categoria.read-model';
 import {
   CATEGORIA_QUERY,
   CategoriaQueryPort,
@@ -28,12 +33,13 @@ export type ListarCategoriaInput = {
 export class ListarCategoriaUseCase {
   constructor(
     @Inject(CATEGORIA_QUERY) private readonly consultas: CategoriaQueryPort,
+    @Inject(ARCHIVO) private readonly archivos: ArchivoFacadePort,
   ) {}
 
-  execute(
+  async execute(
     input: ListarCategoriaInput,
-  ): Promise<ResultadoPaginado<CategoriaDetalle>> {
-    return this.consultas.findMany({
+  ): Promise<ResultadoPaginado<CategoriaVista>> {
+    const pagina = await this.consultas.findMany({
       ...normalizarPaginacion(input),
       search: input.search ?? null,
       activa: input.activa ?? null,
@@ -42,5 +48,19 @@ export class ListarCategoriaUseCase {
       sortBy: input.sortBy ?? OrdenCategoria.NOMBRE,
       sortDir: input.sortDir ?? 'asc',
     });
+    const vistas = porId(
+      await this.archivos.describir(
+        pagina.items.flatMap((c) =>
+          c.imagenArchivoId ? [c.imagenArchivoId] : [],
+        ),
+      ),
+    );
+    return {
+      ...pagina,
+      items: pagina.items.map((c) => ({
+        ...c,
+        imagen: vistas.get(c.imagenArchivoId ?? '') ?? null,
+      })),
+    };
   }
 }

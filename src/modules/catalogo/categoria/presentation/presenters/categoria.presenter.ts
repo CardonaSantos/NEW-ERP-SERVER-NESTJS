@@ -1,20 +1,19 @@
-import {
-  CategoriaDetalle,
-  CategoriaNodo,
-} from '../../application/queries/categoria.read-model';
+import { CategoriaVista } from '../../application/queries/categoria-vista';
+import { CategoriaNodo } from '../../application/queries/categoria.read-model';
 import {
   CategoriaNodoResponseDto,
   CategoriaResponseDto,
 } from '../dto/categoria-response.dto';
 
 export class CategoriaPresenter {
-  static detalle(d: CategoriaDetalle): CategoriaResponseDto {
+  static detalle(d: CategoriaVista): CategoriaResponseDto {
     return {
       id: d.id,
       padreId: d.padreId,
       padre: d.padre ? { ...d.padre } : null,
       totalHijas: d.totalHijas,
       totalProductos: d.totalProductos,
+      imagen: d.imagen,
       nombre: d.nombre,
       slug: d.slug,
       descripcion: d.descripcion,

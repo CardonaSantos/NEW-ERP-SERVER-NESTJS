@@ -1,5 +1,6 @@
 import {
   AtributoDelProducto,
+  ImagenDeProducto,
   Componente,
   UnidadAlterna,
   ValorDeVariante,
@@ -38,6 +39,14 @@ export interface ProductoConfiguracionRepositoryPort {
     varianteId: number,
     items: ValorDeVariante[],
   ): Promise<void>;
+
+  reemplazarImagenes(
+    productoId: number,
+    items: ImagenDeProducto[],
+  ): Promise<void>;
+
+  /** Archivos que hoy forman la galería del producto. */
+  archivoIdsDeImagenes(productoId: number): Promise<string[]>;
 
   atributoIdsDelProducto(productoId: number): Promise<number[]>;
 

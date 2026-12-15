@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { ArchivoModule } from 'src/modules/plataforma/archivo/archivo.module';
 import { AuditoriaModule } from 'src/modules/plataforma/auditoria/auditoria.module';
 
 import { CategoriaModule } from '../categoria/categoria.module';
@@ -20,6 +21,7 @@ import { DuplicarProductoUseCase } from './application/use-cases/duplicar-produc
 import { GenerarVariantesMatrizUseCase } from './application/use-cases/generar-variantes-matriz.use-case';
 import { ReemplazarAtributosProductoUseCase } from './application/use-cases/reemplazar-atributos-producto.use-case';
 import { ReemplazarComponentesProductoUseCase } from './application/use-cases/reemplazar-componentes-producto.use-case';
+import { ReemplazarImagenesProductoUseCase } from './application/use-cases/reemplazar-imagenes-producto.use-case';
 import { ReemplazarEtiquetasProductoUseCase } from './application/use-cases/reemplazar-etiquetas-producto.use-case';
 import { ReemplazarUnidadesProductoUseCase } from './application/use-cases/reemplazar-unidades-producto.use-case';
 import { ReemplazarValoresVarianteUseCase } from './application/use-cases/reemplazar-valores-variante.use-case';
@@ -37,7 +39,13 @@ import { ProductoVarianteController } from './presentation/http/producto-variant
 import { PRODUCTO } from './public/producto.facade.port';
 
 @Module({
-  imports: [AuditoriaModule, CategoriaModule, MarcaModule, UnidadModule],
+  imports: [
+    ArchivoModule,
+    AuditoriaModule,
+    CategoriaModule,
+    MarcaModule,
+    UnidadModule,
+  ],
   controllers: [ProductoController, ProductoVarianteController],
   providers: [
     // Casos de uso
@@ -49,6 +57,7 @@ import { PRODUCTO } from './public/producto.facade.port';
     ReemplazarAtributosProductoUseCase,
     ReemplazarComponentesProductoUseCase,
     ReemplazarEtiquetasProductoUseCase,
+    ReemplazarImagenesProductoUseCase,
     ReemplazarUnidadesProductoUseCase,
     ReemplazarValoresVarianteUseCase,
     CrearProductoUseCase,

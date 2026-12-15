@@ -58,7 +58,12 @@ no repite la unidad base.
   lista: filas con `id` se actualizan, sin `id` se crean, las ausentes se quitan). El detalle trae
   todas sus listas.
 
-**Pendiente (etapas siguientes):** archivos adjuntos y fotos (requieren la subida de `Archivo` en
-Plataforma), unidades alternas, etiquetas, atributos y componentes de kit por producto, generación
-de variantes desde la matriz de atributos, `ProveedorVariante`, importación desde Excel y consulta
-de NIT en la SAT.
+- **Fotos y adjuntos** (los binarios los sube la UI con `POST /api/archivos`, que devuelve el `id`):
+  `PUT catalogo/productos/:id/imagenes` (galería ordenada, una principal, imagen opcional por
+  variante), `PUT catalogo/categorias/:id/imagen` (`archivoId` o `null`) y
+  `PUT catalogo/{clientes|proveedores}/:id/archivos` (lista completa de adjuntos con tipo y
+  descripción). Los detalles devuelven cada archivo con su URL y miniatura; las tablas de productos
+  y categorías traen `imagenPrincipal` / `imagen`. Al quitar un archivo que ya nada usa, se elimina
+  del bucket.
+
+**Fuera de alcance:** importación masiva desde Excel y consulta de NIT en la SAT.

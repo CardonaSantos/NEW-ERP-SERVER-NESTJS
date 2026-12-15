@@ -8,6 +8,12 @@ export interface CategoriaRepositoryPort {
   /** Cuántas categorías hijas directas siguen activas. */
   contarHijasActivas(id: number): Promise<number>;
 
+  /** Archivo de la imagen actual; null si no tiene. */
+  imagenArchivoIdDe(id: number): Promise<string | null>;
+
+  /** Cambia o quita (null) la imagen. */
+  fijarImagen(id: number, archivoId: string | null): Promise<void>;
+
   /** CONFLICTO si el nombre o slug ya existe. */
   create(entity: CategoriaEntity): Promise<CategoriaEntity>;
 

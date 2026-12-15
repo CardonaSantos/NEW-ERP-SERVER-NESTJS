@@ -1,14 +1,14 @@
 import {
-  ProductoDetalle,
-  ProductoResumen,
-} from '../../application/queries/producto.read-model';
+  ProductoDetalleVista,
+  ProductoResumenVista,
+} from '../../application/queries/producto-vista';
 import {
   ProductoDetalleResponseDto,
   ProductoResponseDto,
 } from '../dto/producto-response.dto';
 
 export class ProductoPresenter {
-  static resumen(d: ProductoResumen): ProductoResponseDto {
+  static resumen(d: ProductoResumenVista): ProductoResponseDto {
     return {
       id: d.id,
       nombre: d.nombre,
@@ -34,13 +34,15 @@ export class ProductoPresenter {
       creadoPorId: d.creadoPorId,
       creadoEn: d.creadoEn.toISOString(),
       actualizadoEn: d.actualizadoEn.toISOString(),
+      imagenPrincipal: d.imagenPrincipal,
     };
   }
 
-  static detalle(d: ProductoDetalle): ProductoDetalleResponseDto {
+  static detalle(d: ProductoDetalleVista): ProductoDetalleResponseDto {
     return {
       ...ProductoPresenter.resumen(d),
       creadoPor: d.creadoPor ? { ...d.creadoPor } : null,
+      imagenes: d.imagenes.map((i) => ({ ...i })),
       etiquetas: d.etiquetas.map((e) => ({ ...e })),
       unidadesAlternas: d.unidadesAlternas.map((u) => ({
         unidad: { ...u.unidad },

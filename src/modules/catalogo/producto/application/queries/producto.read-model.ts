@@ -44,6 +44,8 @@ export type ProductoResumen = {
   creadoPorId: number | null;
   creadoEn: Date;
   actualizadoEn: Date;
+  /** Archivo de la imagen principal; la UI recibe `imagenPrincipal` ya resuelta. */
+  imagenPrincipalArchivoId: string | null;
 };
 
 export type VarianteCodigoLectura = {
@@ -95,7 +97,17 @@ export type VarianteLectura = {
   valores: VarianteValorLectura[];
 };
 
+export type ImagenLectura = {
+  id: number;
+  archivoId: string;
+  varianteId: number | null;
+  orden: number;
+  esPrincipal: boolean;
+  altTexto: string | null;
+};
+
 export type ProductoDetalle = ProductoResumen & {
+  imagenes: ImagenLectura[];
   creadoPor: NombradoLectura | null;
   etiquetas: NombradoLectura[];
   unidadesAlternas: UnidadAlternaLectura[];

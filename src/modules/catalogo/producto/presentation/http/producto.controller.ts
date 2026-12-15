@@ -34,6 +34,7 @@ import { ListarOpcionesProductoUseCase } from '../../application/use-cases/lista
 import { ObtenerProductoUseCase } from '../../application/use-cases/obtener-producto.use-case';
 import { ReemplazarAtributosProductoUseCase } from '../../application/use-cases/reemplazar-atributos-producto.use-case';
 import { ReemplazarComponentesProductoUseCase } from '../../application/use-cases/reemplazar-componentes-producto.use-case';
+import { ReemplazarImagenesProductoUseCase } from '../../application/use-cases/reemplazar-imagenes-producto.use-case';
 import { ReemplazarEtiquetasProductoUseCase } from '../../application/use-cases/reemplazar-etiquetas-producto.use-case';
 import { ReemplazarUnidadesProductoUseCase } from '../../application/use-cases/reemplazar-unidades-producto.use-case';
 import {
@@ -41,6 +42,7 @@ import {
   ReemplazarAtributosDto,
   ReemplazarComponentesDto,
   ReemplazarEtiquetasDto,
+  ReemplazarImagenesDto,
   ReemplazarUnidadesDto,
 } from '../dto/configuracion-producto.dto';
 import { ActualizarProductoDto } from '../dto/actualizar-producto.dto';
@@ -68,6 +70,7 @@ export class ProductoController {
     private readonly opciones: ListarOpcionesProductoUseCase,
     private readonly duplicar: DuplicarProductoUseCase,
     private readonly reemplazarEtiquetas: ReemplazarEtiquetasProductoUseCase,
+    private readonly reemplazarImagenes: ReemplazarImagenesProductoUseCase,
     private readonly reemplazarUnidades: ReemplazarUnidadesProductoUseCase,
     private readonly reemplazarAtributos: ReemplazarAtributosProductoUseCase,
     private readonly reemplazarComponentes: ReemplazarComponentesProductoUseCase,
@@ -188,6 +191,23 @@ export class ProductoController {
     });
     return ProductoPresenter.detalle(
       await this.obtenerProducto.execute({ productoId: copiaId }),
+    );
+  }
+
+  @Put(':productoId/imagenes')
+  @Requiere(PERMISOS_CATALOGO.PRODUCTO_GESTIONAR)
+  async imagenes(
+    @Param('productoId', ParseIntPipe) productoId: number,
+    @Body() dto: ReemplazarImagenesDto,
+    @Actor() actor: ActorHttp,
+  ): Promise<ProductoDetalleResponseDto> {
+    await this.reemplazarImagenes.execute({
+      ...dto,
+      productoId,
+      actor: origenDe(actor),
+    });
+    return ProductoPresenter.detalle(
+      await this.obtenerProducto.execute({ productoId }),
     );
   }
 

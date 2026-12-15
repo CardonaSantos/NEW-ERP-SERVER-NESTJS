@@ -1,3 +1,8 @@
+import { ArchivoModule } from 'src/modules/plataforma/archivo/archivo.module';
+import { ReemplazarProveedorArchivosUseCase } from './application/use-cases/reemplazar-archivos-proveedor.use-case';
+import { PROVEEDOR_ARCHIVO_REPOSITORY } from './domain/ports/proveedor-archivo-repository.port';
+import { ProveedorArchivoPrismaRepository } from './infra/prisma/proveedor-archivo-prisma.repository';
+import { ProveedorArchivoController } from './presentation/http/proveedor-archivo.controller';
 import { Module } from '@nestjs/common';
 
 import { AuditoriaModule } from 'src/modules/plataforma/auditoria/auditoria.module';
@@ -31,14 +36,16 @@ import { ProveedorVariantePrismaRepository } from './infra/prisma/proveedor-vari
 import { ProveedorVarianteController } from './presentation/http/proveedor-variante.controller';
 
 @Module({
-  imports: [AuditoriaModule],
+  imports: [ArchivoModule, AuditoriaModule],
   controllers: [
+    ProveedorArchivoController,
     ProveedorController,
     ProveedorContactoController,
     ProveedorCuentaController,
     ProveedorVarianteController,
   ],
   providers: [
+    ReemplazarProveedorArchivosUseCase,
     // Casos de uso
     ListarProveedorUseCase,
     ObtenerProveedorUseCase,
@@ -58,6 +65,10 @@ import { ProveedorVarianteController } from './presentation/http/proveedor-varia
     ProveedorFacade,
     { provide: PROVEEDOR, useExisting: ProveedorFacade },
     // Adaptadores
+    {
+      provide: PROVEEDOR_ARCHIVO_REPOSITORY,
+      useClass: ProveedorArchivoPrismaRepository,
+    },
     {
       provide: PROVEEDOR_CUENTA_REPOSITORY,
       useClass: ProveedorCuentaPrismaRepository,

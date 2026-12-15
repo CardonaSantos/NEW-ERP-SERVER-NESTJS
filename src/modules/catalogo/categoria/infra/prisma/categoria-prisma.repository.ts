@@ -40,6 +40,21 @@ export class CategoriaPrismaRepository implements CategoriaRepositoryPort {
     return this.transaccional.cliente;
   }
 
+  async imagenArchivoIdDe(id: number): Promise<string | null> {
+    const r = await this.db.categoria.findUnique({
+      where: { id },
+      select: { imagenArchivoId: true },
+    });
+    return r?.imagenArchivoId ?? null;
+  }
+
+  async fijarImagen(id: number, archivoId: string | null): Promise<void> {
+    await this.db.categoria.update({
+      where: { id },
+      data: { imagenArchivoId: archivoId },
+    });
+  }
+
   async findById(id: number): Promise<CategoriaEntity | null> {
     const r = await this.db.categoria.findUnique({ where: { id } });
     return r ? CategoriaPrismaMapper.toDomain(r) : null;

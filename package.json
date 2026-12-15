@@ -27,6 +27,8 @@
     "prisma:seed": "prisma db seed"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.928.0",
+    "@aws-sdk/s3-request-presigner": "3.928.0",
     "@casl/ability": "7.1.4",
     "@casl/prisma": "2.2.1",
     "@nestjs/common": "12.6.0",
@@ -47,6 +49,7 @@
     "dotenv": "18.0.3",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
+    "sharp": "0.35.6",
     "socket.io": "4.8.4"
   },
   "devDependencies": {
@@ -55,6 +58,7 @@
     "@nestjs/testing": "12.6.0",
     "@types/express": "5.0.6",
     "@types/jest": "30.0.0",
+    "@types/multer": "2.0.0",
     "@types/node": "24.19.2",
     "@types/supertest": "6.0.2",
     "eslint": "10.15.0",

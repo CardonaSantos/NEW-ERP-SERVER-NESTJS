@@ -9,6 +9,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
@@ -26,6 +27,8 @@ import {
 
 import { OpcionesQueryDto } from '../../../opciones-query.dto';
 import { PERMISOS_CATALOGO } from '../../../catalogo.manifest';
+import { CambiarImagenCategoriaUseCase } from '../../application/use-cases/cambiar-imagen-categoria.use-case';
+import { CambiarImagenCategoriaDto } from '../dto/cambiar-imagen-categoria.dto';
 import { ActualizarCategoriaUseCase } from '../../application/use-cases/actualizar-categoria.use-case';
 import { CambiarEstadoCategoriaUseCase } from '../../application/use-cases/cambiar-estado-categoria.use-case';
 import { CrearCategoriaUseCase } from '../../application/use-cases/crear-categoria.use-case';
@@ -48,6 +51,7 @@ export class CategoriaController {
   constructor(
     private readonly listarCategoria: ListarCategoriaUseCase,
     private readonly obtenerCategoria: ObtenerCategoriaUseCase,
+    private readonly cambiarImagen: CambiarImagenCategoriaUseCase,
     private readonly crearCategoria: CrearCategoriaUseCase,
     private readonly actualizarCategoria: ActualizarCategoriaUseCase,
     private readonly cambiarEstado: CambiarEstadoCategoriaUseCase,
@@ -102,6 +106,23 @@ export class CategoriaController {
   ): Promise<CategoriaResponseDto> {
     const { categoriaId } = await this.crearCategoria.execute({
       ...dto,
+      actor: origenDe(actor),
+    });
+    return CategoriaPresenter.detalle(
+      await this.obtenerCategoria.execute({ categoriaId }),
+    );
+  }
+
+  @Put(':categoriaId/imagen')
+  @Requiere(PERMISOS_CATALOGO.CLASIFICACION_GESTIONAR)
+  async imagen(
+    @Param('categoriaId', ParseIntPipe) categoriaId: number,
+    @Body() dto: CambiarImagenCategoriaDto,
+    @Actor() actor: ActorHttp,
+  ): Promise<CategoriaResponseDto> {
+    await this.cambiarImagen.execute({
+      categoriaId,
+      archivoId: dto.archivoId,
       actor: origenDe(actor),
     });
     return CategoriaPresenter.detalle(

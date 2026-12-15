@@ -8,7 +8,13 @@ import {
 
 import { TipoProducto } from '../../domain/enums/tipo-producto.enum';
 import { OrdenProducto } from '../../domain/enums/orden-producto.enum';
-import { ProductoResumen } from '../queries/producto.read-model';
+import {
+  ARCHIVO,
+  ArchivoFacadePort,
+} from 'src/modules/plataforma/archivo/public/archivo.facade.port';
+
+import { porId } from '../../../archivo-vista';
+import { ProductoResumenVista } from '../queries/producto-vista';
 import {
   PRODUCTO_QUERY,
   ProductoQueryPort,
@@ -30,12 +36,13 @@ export type ListarProductoInput = {
 export class ListarProductoUseCase {
   constructor(
     @Inject(PRODUCTO_QUERY) private readonly consultas: ProductoQueryPort,
+    @Inject(ARCHIVO) private readonly archivos: ArchivoFacadePort,
   ) {}
 
-  execute(
+  async execute(
     input: ListarProductoInput,
-  ): Promise<ResultadoPaginado<ProductoResumen>> {
-    return this.consultas.findMany({
+  ): Promise<ResultadoPaginado<ProductoResumenVista>> {
+    const pagina = await this.consultas.findMany({
       ...normalizarPaginacion(input),
       search: input.search ?? null,
       activo: input.activo ?? null,
@@ -45,5 +52,19 @@ export class ListarProductoUseCase {
       sortBy: input.sortBy ?? OrdenProducto.NOMBRE,
       sortDir: input.sortDir ?? 'asc',
     });
+    const vistas = porId(
+      await this.archivos.describir(
+        pagina.items.flatMap((p) =>
+          p.imagenPrincipalArchivoId ? [p.imagenPrincipalArchivoId] : [],
+        ),
+      ),
+    );
+    return {
+      ...pagina,
+      items: pagina.items.map((p) => ({
+        ...p,
+        imagenPrincipal: vistas.get(p.imagenPrincipalArchivoId ?? '') ?? null,
+      })),
+    };
   }
 }
