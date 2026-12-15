@@ -15,6 +15,8 @@
 /// [06] Plataforma: bitácora y auditoría
 /// [07] Plataforma: consola del super admin
 /// [08] Plataforma: archivos (imágenes y documentos)
+/// [09] Plataforma: tokens de cuenta (invitación, contraseña, correo)
+/// [10] Plataforma: outbox de eventos
 /// ======================================================================
 
 generator client {
@@ -127,10 +129,11 @@ model Departamento {
 }
 
 model Municipio {
-  id             Int    @id @default(autoincrement())
+  id             Int     @id @default(autoincrement())
   departamentoId Int
-  /// Código INE de cuatro dígitos (0101 Guatemala).
-  codigo         String @unique
+  /// Código INE de cuatro dígitos (0101 Guatemala). Opcional: FEL pide
+  /// el nombre; el código se completa cuando se confirme el catálogo.
+  codigo         String? @unique
   nombre         String
 
   departamento Departamento @relation(fields: [departamentoId], references: [id], onDelete: Restrict)
@@ -191,9 +194,12 @@ model Usuario {
   nombre String
 
   /// scrypt con parámetros en el propio hash (PasswordService del CRM).
-  contrasenaHash          String
-  contrasenaActualizadaEn DateTime @default(now())
-  debeCambiarContrasena   Boolean  @default(false)
+  /// Null mientras la invitación no se acepta: ese usuario no puede entrar.
+  contrasenaHash          String?
+  contrasenaActualizadaEn DateTime?
+  debeCambiarContrasena   Boolean   @default(false)
+  /// Se fija al aceptar la invitación o al confirmar un cambio de correo.
+  correoVerificadoEn      DateTime?
 
   /// Código corto para entrar en un equipo POS autorizado (con el PIN).
   codigoPos String? @unique
@@ -234,6 +240,8 @@ model Usuario {
   auditoriaComoActor    AuditoriaSeguridad[]
   perfil                PerfilUsuario?
   codigosRecuperacion   CodigoRecuperacion[]
+  tokensCuenta          TokenCuenta[]          @relation("TokenCuentaUsuario")
+  tokensCuentaEmitidos  TokenCuenta[]          @relation("TokenCuentaCreadoPor")
   archivosSubidos       Archivo[]              @relation("ArchivoSubidoPor")
 
   @@index([activo])
@@ -801,4 +809,92 @@ model Archivo {
 
   @@index([sha256])
   @@index([subidoPorId, creadoEn])
+}
+
+/// ======================================================================
+/// [09] TOKENS DE CUENTA
+/// ======================================================================
+
+enum TipoTokenCuenta {
+  /// El admin da de alta al usuario; él fija su contraseña con el enlace.
+  INVITACION
+  RESTABLECER_CONTRASENA
+  /// Confirmar un correo nuevo antes de cambiarlo.
+  CAMBIAR_CORREO
+}
+
+/// Enlaces de un solo uso que llegan por correo. Solo se guarda el hash
+/// SHA-256 del token. Emitir uno nuevo del mismo tipo revoca los
+/// anteriores sin usar (lo hace el caso de uso).
+/// Vigencias sugeridas: invitación 72 h, restablecer 30 min, correo 24 h.
+model TokenCuenta {
+  id Int @id @default(autoincrement())
+
+  tipo      TipoTokenCuenta
+  usuarioId Int
+
+  tokenHash String @unique
+
+  /// Solo CAMBIAR_CORREO: el correo que se confirmará.
+  correoDestino String?
+
+  /// Quién lo emitió (el admin en INVITACION; null si lo pidió el usuario).
+  creadoPorId Int?
+  ip          String?
+
+  creadoEn   DateTime  @default(now())
+  expiraEn   DateTime
+  usadoEn    DateTime?
+  revocadoEn DateTime?
+
+  usuario   Usuario  @relation("TokenCuentaUsuario", fields: [usuarioId], references: [id], onDelete: Cascade)
+  creadoPor Usuario? @relation("TokenCuentaCreadoPor", fields: [creadoPorId], references: [id], onDelete: SetNull)
+
+  @@index([usuarioId, tipo, usadoEn])
+  /// Para la limpieza periódica.
+  @@index([expiraEn])
+}
+
+/// ======================================================================
+/// [10] OUTBOX DE EVENTOS
+/// ======================================================================
+
+enum EstadoEventoOutbox {
+  PENDIENTE
+  PROCESANDO
+  PROCESADO
+  FALLIDO
+}
+
+/// Efectos fuera de la BD (correos de invitación y de restablecimiento,
+/// avisos de PIN bloqueado, permisos-actualizados por socket…). Se
+/// inserta en la misma transacción del caso de uso y un proceso de fondo
+/// lo entrega con reintentos. Así ningún correo sale de una operación que
+/// después se revirtió, ni se pierde si el proveedor falla.
+model EventoOutbox {
+  id BigInt @id @default(autoincrement())
+
+  /// 'plataforma.usuario.invitado', 'plataforma.pin.bloqueado'…
+  tipo    String
+  /// Datos mínimos para entregarlo (ids, no datos personales). Nunca
+  /// tokens ni contraseñas: el token de un enlace lo genera el proceso al
+  /// entregar el correo, y en la BD solo queda su hash en TokenCuenta.
+  payload Json
+
+  estado           EstadoEventoOutbox @default(PENDIENTE)
+  intentos         Int                @default(0)
+  proximoIntentoEn DateTime           @default(now())
+  ultimoError      String?
+
+  /// Evita encolar dos veces el mismo efecto.
+  claveIdempotencia String? @unique
+
+  sucursalId Int?
+
+  creadoEn    DateTime  @default(now())
+  procesadoEn DateTime?
+
+  /// El proceso de fondo toma lotes con FOR UPDATE SKIP LOCKED.
+  @@index([estado, proximoIntentoEn])
+  @@index([creadoEn])
 }

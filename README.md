@@ -15,6 +15,7 @@ cp .env.example .env        # completa DATABASE_URL
 npm ci
 npx prisma generate
 npx prisma migrate dev      # solo contra tu BD local
+npx prisma db seed          # catálogos, módulo plataforma y rol Administrador
 npm run start:dev           # http://localhost:3000/api/salud
 ```
 
