@@ -20,7 +20,7 @@ import { PERMISOS_CATALOGO } from '../../../catalogo.manifest';
 import { ObtenerClienteUseCase } from '../../application/use-cases/obtener-cliente.use-case';
 import { ReemplazarDocumentosClienteUseCase } from '../../application/use-cases/reemplazar-documentos-cliente.use-case';
 import { ReemplazarDocumentosClienteDto } from '../dto/reemplazar-documentos-cliente.dto';
-import { ClienteResponseDto } from '../dto/cliente-response.dto';
+import { ClienteDetalleResponseDto } from '../dto/cliente-response.dto';
 import { ClientePresenter } from '../presenters/cliente.presenter';
 
 @ApiTags('clientes')
@@ -39,7 +39,7 @@ export class ClienteDocumentoController {
     @Param('clienteId', ParseIntPipe) clienteId: number,
     @Body() dto: ReemplazarDocumentosClienteDto,
     @Actor() actor: ActorHttp,
-  ): Promise<ClienteResponseDto> {
+  ): Promise<ClienteDetalleResponseDto> {
     await this.reemplazar.execute({
       clienteId,
       items: dto.items,

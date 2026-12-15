@@ -7,7 +7,7 @@ import {
 } from 'src/common/hexagonal/paginacion';
 
 import { OrdenProveedor } from '../../domain/enums/orden-proveedor.enum';
-import { ProveedorDetalle } from '../queries/proveedor.read-model';
+import { ProveedorResumen } from '../queries/proveedor.read-model';
 import {
   PROVEEDOR_QUERY,
   ProveedorQueryPort,
@@ -30,7 +30,7 @@ export class ListarProveedorUseCase {
 
   execute(
     input: ListarProveedorInput,
-  ): Promise<ResultadoPaginado<ProveedorDetalle>> {
+  ): Promise<ResultadoPaginado<ProveedorResumen>> {
     return this.consultas.findMany({
       ...normalizarPaginacion(input),
       search: input.search ?? null,

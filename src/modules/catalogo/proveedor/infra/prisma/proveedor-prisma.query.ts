@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import {
+  MonedaCuenta as MonedaCuentaPrisma,
+  Prisma,
+  TipoCuentaBancaria as TipoCuentaBancariaPrisma,
+} from '@prisma/client';
 
 import {
   aDesplazamiento,
@@ -11,8 +15,11 @@ import { PrismaTransaccional } from 'src/common/transaccion/prisma-transaccional
 import {
   ProveedorDetalle,
   ProveedorFiltros,
+  ProveedorResumen,
 } from '../../application/queries/proveedor.read-model';
 import { ProveedorQueryPort } from '../../application/queries/proveedor-query.port';
+import { MonedaCuenta } from '../../domain/enums/moneda-cuenta.enum';
+import { TipoCuentaBancaria } from '../../domain/enums/tipo-cuenta-bancaria.enum';
 import { OrdenProveedor } from '../../domain/enums/orden-proveedor.enum';
 
 const ORDEN: Record<
@@ -43,11 +50,65 @@ const SELECT = {
   actualizadoEn: true,
 } satisfies Prisma.ProveedorSelect;
 
-const aDetalle = (
+const TIPOCUENTA_DOMINIO: Record<TipoCuentaBancariaPrisma, TipoCuentaBancaria> =
+  {
+    MONETARIA: TipoCuentaBancaria.MONETARIA,
+    AHORRO: TipoCuentaBancaria.AHORRO,
+  };
+
+const MONEDA_DOMINIO: Record<MonedaCuentaPrisma, MonedaCuenta> = {
+  GTQ: MonedaCuenta.GTQ,
+  USD: MonedaCuenta.USD,
+};
+
+const SELECT_DETALLE = {
+  ...SELECT,
+  contactos: {
+    orderBy: { id: 'asc' },
+    select: {
+      id: true,
+      nombre: true,
+      puesto: true,
+      telefono: true,
+      correo: true,
+      esPrincipal: true,
+    },
+  },
+  cuentas: {
+    orderBy: { id: 'asc' },
+    select: {
+      id: true,
+      banco: true,
+      numero: true,
+      tipo: true,
+      moneda: true,
+      titular: true,
+      esPrincipal: true,
+      activa: true,
+    },
+  },
+} satisfies Prisma.ProveedorSelect;
+
+const aResumen = (
   f: Prisma.ProveedorGetPayload<{ select: typeof SELECT }>,
-): ProveedorDetalle => ({
+): ProveedorResumen => ({
   ...f,
 });
+
+const aDetalle = (
+  f: Prisma.ProveedorGetPayload<{ select: typeof SELECT_DETALLE }>,
+): ProveedorDetalle => {
+  const { contactos, cuentas, ...base } = f;
+  return {
+    ...aResumen(base),
+    contactos,
+    cuentas: cuentas.map((c) => ({
+      ...c,
+      tipo: TIPOCUENTA_DOMINIO[c.tipo],
+      moneda: MONEDA_DOMINIO[c.moneda],
+    })),
+  };
+};
 
 @Injectable()
 export class ProveedorPrismaQuery implements ProveedorQueryPort {
@@ -55,7 +116,7 @@ export class ProveedorPrismaQuery implements ProveedorQueryPort {
 
   async findMany(
     filtros: ProveedorFiltros,
-  ): Promise<ResultadoPaginado<ProveedorDetalle>> {
+  ): Promise<ResultadoPaginado<ProveedorResumen>> {
     const where = this.construirWhere(filtros);
 
     const [filas, total] = await this.transaccional.ejecutar(async () => {
@@ -71,13 +132,13 @@ export class ProveedorPrismaQuery implements ProveedorQueryPort {
       ]);
     });
 
-    return crearResultadoPaginado(filas.map(aDetalle), total, filtros);
+    return crearResultadoPaginado(filas.map(aResumen), total, filtros);
   }
 
   async findDetail(id: number): Promise<ProveedorDetalle | null> {
     const fila = await this.transaccional.cliente.proveedor.findUnique({
       where: { id },
-      select: SELECT,
+      select: SELECT_DETALLE,
     });
     return fila ? aDetalle(fila) : null;
   }

@@ -20,7 +20,7 @@ import { PERMISOS_CATALOGO } from '../../../catalogo.manifest';
 import { ObtenerProveedorUseCase } from '../../application/use-cases/obtener-proveedor.use-case';
 import { ReemplazarContactosProveedorUseCase } from '../../application/use-cases/reemplazar-contactos-proveedor.use-case';
 import { ReemplazarContactosProveedorDto } from '../dto/reemplazar-contactos-proveedor.dto';
-import { ProveedorResponseDto } from '../dto/proveedor-response.dto';
+import { ProveedorDetalleResponseDto } from '../dto/proveedor-response.dto';
 import { ProveedorPresenter } from '../presenters/proveedor.presenter';
 
 @ApiTags('proveedores')
@@ -39,7 +39,7 @@ export class ProveedorContactoController {
     @Param('proveedorId', ParseIntPipe) proveedorId: number,
     @Body() dto: ReemplazarContactosProveedorDto,
     @Actor() actor: ActorHttp,
-  ): Promise<ProveedorResponseDto> {
+  ): Promise<ProveedorDetalleResponseDto> {
     await this.reemplazar.execute({
       proveedorId,
       items: dto.items,

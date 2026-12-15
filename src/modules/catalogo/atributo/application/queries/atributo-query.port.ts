@@ -1,13 +1,17 @@
 import { ResultadoPaginado } from 'src/common/hexagonal/paginacion';
 
-import { AtributoDetalle, AtributoFiltros } from './atributo.read-model';
+import {
+  AtributoDetalle,
+  AtributoFiltros,
+  AtributoResumen,
+} from './atributo.read-model';
 
 export const ATRIBUTO_QUERY = Symbol('ATRIBUTO_QUERY');
 
 export interface AtributoQueryPort {
   findMany(
     filtros: AtributoFiltros,
-  ): Promise<ResultadoPaginado<AtributoDetalle>>;
+  ): Promise<ResultadoPaginado<AtributoResumen>>;
 
   findDetail(id: number): Promise<AtributoDetalle | null>;
 

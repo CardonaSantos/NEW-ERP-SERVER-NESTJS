@@ -7,7 +7,7 @@ import {
 } from 'src/common/hexagonal/paginacion';
 
 import { OrdenAtributo } from '../../domain/enums/orden-atributo.enum';
-import { AtributoDetalle } from '../queries/atributo.read-model';
+import { AtributoResumen } from '../queries/atributo.read-model';
 import {
   ATRIBUTO_QUERY,
   AtributoQueryPort,
@@ -30,7 +30,7 @@ export class ListarAtributoUseCase {
 
   execute(
     input: ListarAtributoInput,
-  ): Promise<ResultadoPaginado<AtributoDetalle>> {
+  ): Promise<ResultadoPaginado<AtributoResumen>> {
     return this.consultas.findMany({
       ...normalizarPaginacion(input),
       search: input.search ?? null,

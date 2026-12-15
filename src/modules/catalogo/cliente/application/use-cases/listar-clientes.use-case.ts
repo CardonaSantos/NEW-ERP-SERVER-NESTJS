@@ -7,7 +7,7 @@ import {
 } from 'src/common/hexagonal/paginacion';
 
 import { OrdenCliente } from '../../domain/enums/orden-cliente.enum';
-import { ClienteDetalle } from '../queries/cliente.read-model';
+import { ClienteResumen } from '../queries/cliente.read-model';
 import { CLIENTE_QUERY, ClienteQueryPort } from '../queries/cliente-query.port';
 
 export type ListarClienteInput = {
@@ -27,7 +27,7 @@ export class ListarClienteUseCase {
 
   execute(
     input: ListarClienteInput,
-  ): Promise<ResultadoPaginado<ClienteDetalle>> {
+  ): Promise<ResultadoPaginado<ClienteResumen>> {
     return this.consultas.findMany({
       ...normalizarPaginacion(input),
       search: input.search ?? null,

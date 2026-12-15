@@ -1,8 +1,14 @@
-import { ClienteDetalle } from '../../application/queries/cliente.read-model';
-import { ClienteResponseDto } from '../dto/cliente-response.dto';
+import {
+  ClienteDetalle,
+  ClienteResumen,
+} from '../../application/queries/cliente.read-model';
+import {
+  ClienteDetalleResponseDto,
+  ClienteResponseDto,
+} from '../dto/cliente-response.dto';
 
 export class ClientePresenter {
-  static detalle(d: ClienteDetalle): ClienteResponseDto {
+  static resumen(d: ClienteResumen): ClienteResponseDto {
     return {
       id: d.id,
       tipoPersona: d.tipoPersona,
@@ -18,6 +24,15 @@ export class ClientePresenter {
       creadoPorId: d.creadoPorId,
       creadoEn: d.creadoEn.toISOString(),
       actualizadoEn: d.actualizadoEn.toISOString(),
+    };
+  }
+
+  static detalle(d: ClienteDetalle): ClienteDetalleResponseDto {
+    return {
+      ...ClientePresenter.resumen(d),
+      documentos: d.documentos.map((x) => ({ ...x })),
+      contactos: d.contactos.map((x) => ({ ...x })),
+      direcciones: d.direcciones.map((x) => ({ ...x })),
     };
   }
 }

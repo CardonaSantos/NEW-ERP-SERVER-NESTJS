@@ -6,3 +6,15 @@ export class AtributoResponseDto {
   creadoEn!: string;
   actualizadoEn!: string;
 }
+
+export class AtributoValorResponseDto {
+  id!: number;
+  valor!: string;
+  codigoColor!: string | null;
+  orden!: number;
+  activo!: boolean;
+}
+
+export class AtributoDetalleResponseDto extends AtributoResponseDto {
+  valores!: AtributoValorResponseDto[];
+}

@@ -32,7 +32,10 @@ import { ObtenerClienteUseCase } from '../../application/use-cases/obtener-clien
 import { ActualizarClienteDto } from '../dto/actualizar-cliente.dto';
 import { CrearClienteDto } from '../dto/crear-cliente.dto';
 import { ListarClienteQueryDto } from '../dto/listar-clientes-query.dto';
-import { ClienteResponseDto } from '../dto/cliente-response.dto';
+import {
+  ClienteDetalleResponseDto,
+  ClienteResponseDto,
+} from '../dto/cliente-response.dto';
 import { ClientePresenter } from '../presenters/cliente.presenter';
 
 @ApiTags('clientes')
@@ -53,7 +56,7 @@ export class ClienteController {
   ): Promise<RespuestaPaginada<ClienteResponseDto>> {
     return presentarPaginado(
       await this.listarCliente.execute(query),
-      ClientePresenter.detalle,
+      ClientePresenter.resumen,
     );
   }
 
@@ -61,7 +64,7 @@ export class ClienteController {
   @Requiere(PERMISOS_CATALOGO.CLIENTE_VER)
   async obtener(
     @Param('clienteId', ParseIntPipe) clienteId: number,
-  ): Promise<ClienteResponseDto> {
+  ): Promise<ClienteDetalleResponseDto> {
     return ClientePresenter.detalle(
       await this.obtenerCliente.execute({ clienteId }),
     );
@@ -72,7 +75,7 @@ export class ClienteController {
   async crear(
     @Body() dto: CrearClienteDto,
     @Actor() actor: ActorHttp,
-  ): Promise<ClienteResponseDto> {
+  ): Promise<ClienteDetalleResponseDto> {
     const { clienteId } = await this.crearCliente.execute({
       ...dto,
       actor: origenDe(actor),
@@ -88,7 +91,7 @@ export class ClienteController {
     @Param('clienteId', ParseIntPipe) clienteId: number,
     @Body() dto: ActualizarClienteDto,
     @Actor() actor: ActorHttp,
-  ): Promise<ClienteResponseDto> {
+  ): Promise<ClienteDetalleResponseDto> {
     await this.actualizarCliente.execute({
       ...dto,
       clienteId,
@@ -105,7 +108,7 @@ export class ClienteController {
   async activar(
     @Param('clienteId', ParseIntPipe) clienteId: number,
     @Actor() actor: ActorHttp,
-  ): Promise<ClienteResponseDto> {
+  ): Promise<ClienteDetalleResponseDto> {
     await this.cambiarEstado.execute({
       clienteId,
       activo: true,
@@ -122,7 +125,7 @@ export class ClienteController {
   async desactivar(
     @Param('clienteId', ParseIntPipe) clienteId: number,
     @Actor() actor: ActorHttp,
-  ): Promise<ClienteResponseDto> {
+  ): Promise<ClienteDetalleResponseDto> {
     await this.cambiarEstado.execute({
       clienteId,
       activo: false,

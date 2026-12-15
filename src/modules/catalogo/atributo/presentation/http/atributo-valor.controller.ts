@@ -20,7 +20,7 @@ import { PERMISOS_CATALOGO } from '../../../catalogo.manifest';
 import { ObtenerAtributoUseCase } from '../../application/use-cases/obtener-atributo.use-case';
 import { ReemplazarValoresAtributoUseCase } from '../../application/use-cases/reemplazar-valores-atributo.use-case';
 import { ReemplazarValoresAtributoDto } from '../dto/reemplazar-valores-atributo.dto';
-import { AtributoResponseDto } from '../dto/atributo-response.dto';
+import { AtributoDetalleResponseDto } from '../dto/atributo-response.dto';
 import { AtributoPresenter } from '../presenters/atributo.presenter';
 
 @ApiTags('atributos')
@@ -39,7 +39,7 @@ export class AtributoValorController {
     @Param('atributoId', ParseIntPipe) atributoId: number,
     @Body() dto: ReemplazarValoresAtributoDto,
     @Actor() actor: ActorHttp,
-  ): Promise<AtributoResponseDto> {
+  ): Promise<AtributoDetalleResponseDto> {
     await this.reemplazar.execute({
       atributoId,
       items: dto.items,

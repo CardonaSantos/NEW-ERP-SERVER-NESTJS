@@ -11,6 +11,7 @@ import { PrismaTransaccional } from 'src/common/transaccion/prisma-transaccional
 import {
   AtributoDetalle,
   AtributoFiltros,
+  AtributoResumen,
 } from '../../application/queries/atributo.read-model';
 import { AtributoQueryPort } from '../../application/queries/atributo-query.port';
 import { OrdenAtributo } from '../../domain/enums/orden-atributo.enum';
@@ -33,11 +34,32 @@ const SELECT = {
   actualizadoEn: true,
 } satisfies Prisma.AtributoSelect;
 
-const aDetalle = (
+const SELECT_DETALLE = {
+  ...SELECT,
+  valores: {
+    orderBy: [{ orden: 'asc' }, { id: 'asc' }],
+    select: {
+      id: true,
+      valor: true,
+      codigoColor: true,
+      orden: true,
+      activo: true,
+    },
+  },
+} satisfies Prisma.AtributoSelect;
+
+const aResumen = (
   f: Prisma.AtributoGetPayload<{ select: typeof SELECT }>,
-): AtributoDetalle => ({
+): AtributoResumen => ({
   ...f,
 });
+
+const aDetalle = (
+  f: Prisma.AtributoGetPayload<{ select: typeof SELECT_DETALLE }>,
+): AtributoDetalle => {
+  const { valores, ...base } = f;
+  return { ...aResumen(base), valores };
+};
 
 @Injectable()
 export class AtributoPrismaQuery implements AtributoQueryPort {
@@ -45,7 +67,7 @@ export class AtributoPrismaQuery implements AtributoQueryPort {
 
   async findMany(
     filtros: AtributoFiltros,
-  ): Promise<ResultadoPaginado<AtributoDetalle>> {
+  ): Promise<ResultadoPaginado<AtributoResumen>> {
     const where = this.construirWhere(filtros);
 
     const [filas, total] = await this.transaccional.ejecutar(async () => {
@@ -61,13 +83,13 @@ export class AtributoPrismaQuery implements AtributoQueryPort {
       ]);
     });
 
-    return crearResultadoPaginado(filas.map(aDetalle), total, filtros);
+    return crearResultadoPaginado(filas.map(aResumen), total, filtros);
   }
 
   async findDetail(id: number): Promise<AtributoDetalle | null> {
     const fila = await this.transaccional.cliente.atributo.findUnique({
       where: { id },
-      select: SELECT,
+      select: SELECT_DETALLE,
     });
     return fila ? aDetalle(fila) : null;
   }

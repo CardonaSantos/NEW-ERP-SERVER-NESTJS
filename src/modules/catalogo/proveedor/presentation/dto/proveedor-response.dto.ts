@@ -1,3 +1,5 @@
+import { MonedaCuenta } from '../../domain/enums/moneda-cuenta.enum';
+import { TipoCuentaBancaria } from '../../domain/enums/tipo-cuenta-bancaria.enum';
 export class ProveedorResponseDto {
   id!: number;
   nit!: string | null;
@@ -16,4 +18,29 @@ export class ProveedorResponseDto {
   creadoPorId!: number | null;
   creadoEn!: string;
   actualizadoEn!: string;
+}
+
+export class ProveedorContactoResponseDto {
+  id!: number;
+  nombre!: string;
+  puesto!: string | null;
+  telefono!: string | null;
+  correo!: string | null;
+  esPrincipal!: boolean;
+}
+
+export class ProveedorCuentaResponseDto {
+  id!: number;
+  banco!: string;
+  numero!: string;
+  tipo!: TipoCuentaBancaria;
+  moneda!: MonedaCuenta;
+  titular!: string | null;
+  esPrincipal!: boolean;
+  activa!: boolean;
+}
+
+export class ProveedorDetalleResponseDto extends ProveedorResponseDto {
+  contactos!: ProveedorContactoResponseDto[];
+  cuentas!: ProveedorCuentaResponseDto[];
 }

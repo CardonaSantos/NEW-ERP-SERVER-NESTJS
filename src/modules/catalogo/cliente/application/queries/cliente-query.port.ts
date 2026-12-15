@@ -1,11 +1,15 @@
 import { ResultadoPaginado } from 'src/common/hexagonal/paginacion';
 
-import { ClienteDetalle, ClienteFiltros } from './cliente.read-model';
+import {
+  ClienteDetalle,
+  ClienteFiltros,
+  ClienteResumen,
+} from './cliente.read-model';
 
 export const CLIENTE_QUERY = Symbol('CLIENTE_QUERY');
 
 export interface ClienteQueryPort {
-  findMany(filtros: ClienteFiltros): Promise<ResultadoPaginado<ClienteDetalle>>;
+  findMany(filtros: ClienteFiltros): Promise<ResultadoPaginado<ClienteResumen>>;
 
   findDetail(id: number): Promise<ClienteDetalle | null>;
 

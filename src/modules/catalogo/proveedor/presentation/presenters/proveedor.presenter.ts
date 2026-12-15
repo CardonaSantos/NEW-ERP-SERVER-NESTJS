@@ -1,8 +1,14 @@
-import { ProveedorDetalle } from '../../application/queries/proveedor.read-model';
-import { ProveedorResponseDto } from '../dto/proveedor-response.dto';
+import {
+  ProveedorDetalle,
+  ProveedorResumen,
+} from '../../application/queries/proveedor.read-model';
+import {
+  ProveedorDetalleResponseDto,
+  ProveedorResponseDto,
+} from '../dto/proveedor-response.dto';
 
 export class ProveedorPresenter {
-  static detalle(d: ProveedorDetalle): ProveedorResponseDto {
+  static resumen(d: ProveedorResumen): ProveedorResponseDto {
     return {
       id: d.id,
       nit: d.nit,
@@ -21,6 +27,14 @@ export class ProveedorPresenter {
       creadoPorId: d.creadoPorId,
       creadoEn: d.creadoEn.toISOString(),
       actualizadoEn: d.actualizadoEn.toISOString(),
+    };
+  }
+
+  static detalle(d: ProveedorDetalle): ProveedorDetalleResponseDto {
+    return {
+      ...ProveedorPresenter.resumen(d),
+      contactos: d.contactos.map((x) => ({ ...x })),
+      cuentas: d.cuentas.map((x) => ({ ...x })),
     };
   }
 }

@@ -32,7 +32,10 @@ import { ObtenerProveedorUseCase } from '../../application/use-cases/obtener-pro
 import { ActualizarProveedorDto } from '../dto/actualizar-proveedor.dto';
 import { CrearProveedorDto } from '../dto/crear-proveedor.dto';
 import { ListarProveedorQueryDto } from '../dto/listar-proveedores-query.dto';
-import { ProveedorResponseDto } from '../dto/proveedor-response.dto';
+import {
+  ProveedorDetalleResponseDto,
+  ProveedorResponseDto,
+} from '../dto/proveedor-response.dto';
 import { ProveedorPresenter } from '../presenters/proveedor.presenter';
 
 @ApiTags('proveedores')
@@ -53,7 +56,7 @@ export class ProveedorController {
   ): Promise<RespuestaPaginada<ProveedorResponseDto>> {
     return presentarPaginado(
       await this.listarProveedor.execute(query),
-      ProveedorPresenter.detalle,
+      ProveedorPresenter.resumen,
     );
   }
 
@@ -61,7 +64,7 @@ export class ProveedorController {
   @Requiere(PERMISOS_CATALOGO.PROVEEDOR_VER)
   async obtener(
     @Param('proveedorId', ParseIntPipe) proveedorId: number,
-  ): Promise<ProveedorResponseDto> {
+  ): Promise<ProveedorDetalleResponseDto> {
     return ProveedorPresenter.detalle(
       await this.obtenerProveedor.execute({ proveedorId }),
     );
@@ -72,7 +75,7 @@ export class ProveedorController {
   async crear(
     @Body() dto: CrearProveedorDto,
     @Actor() actor: ActorHttp,
-  ): Promise<ProveedorResponseDto> {
+  ): Promise<ProveedorDetalleResponseDto> {
     const { proveedorId } = await this.crearProveedor.execute({
       ...dto,
       actor: origenDe(actor),
@@ -88,7 +91,7 @@ export class ProveedorController {
     @Param('proveedorId', ParseIntPipe) proveedorId: number,
     @Body() dto: ActualizarProveedorDto,
     @Actor() actor: ActorHttp,
-  ): Promise<ProveedorResponseDto> {
+  ): Promise<ProveedorDetalleResponseDto> {
     await this.actualizarProveedor.execute({
       ...dto,
       proveedorId,
@@ -105,7 +108,7 @@ export class ProveedorController {
   async activar(
     @Param('proveedorId', ParseIntPipe) proveedorId: number,
     @Actor() actor: ActorHttp,
-  ): Promise<ProveedorResponseDto> {
+  ): Promise<ProveedorDetalleResponseDto> {
     await this.cambiarEstado.execute({
       proveedorId,
       activo: true,
@@ -122,7 +125,7 @@ export class ProveedorController {
   async desactivar(
     @Param('proveedorId', ParseIntPipe) proveedorId: number,
     @Actor() actor: ActorHttp,
-  ): Promise<ProveedorResponseDto> {
+  ): Promise<ProveedorDetalleResponseDto> {
     await this.cambiarEstado.execute({
       proveedorId,
       activo: false,

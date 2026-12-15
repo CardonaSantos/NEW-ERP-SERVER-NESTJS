@@ -9,11 +9,23 @@ export type AtributoFiltros = Paginacion & {
   sortDir: DireccionOrden;
 };
 
-export type AtributoDetalle = {
+export type AtributoResumen = {
   id: number;
   nombre: string;
   orden: number;
   activo: boolean;
   creadoEn: Date;
   actualizadoEn: Date;
+};
+
+export type AtributoValorLectura = {
+  id: number;
+  valor: string;
+  codigoColor: string | null;
+  orden: number;
+  activo: boolean;
+};
+
+export type AtributoDetalle = AtributoResumen & {
+  valores: AtributoValorLectura[];
 };

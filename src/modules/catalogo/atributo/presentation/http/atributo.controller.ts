@@ -32,7 +32,10 @@ import { ObtenerAtributoUseCase } from '../../application/use-cases/obtener-atri
 import { ActualizarAtributoDto } from '../dto/actualizar-atributo.dto';
 import { CrearAtributoDto } from '../dto/crear-atributo.dto';
 import { ListarAtributoQueryDto } from '../dto/listar-atributos-query.dto';
-import { AtributoResponseDto } from '../dto/atributo-response.dto';
+import {
+  AtributoDetalleResponseDto,
+  AtributoResponseDto,
+} from '../dto/atributo-response.dto';
 import { AtributoPresenter } from '../presenters/atributo.presenter';
 
 @ApiTags('atributos')
@@ -53,7 +56,7 @@ export class AtributoController {
   ): Promise<RespuestaPaginada<AtributoResponseDto>> {
     return presentarPaginado(
       await this.listarAtributo.execute(query),
-      AtributoPresenter.detalle,
+      AtributoPresenter.resumen,
     );
   }
 
@@ -61,7 +64,7 @@ export class AtributoController {
   @Requiere(PERMISOS_CATALOGO.PRODUCTO_VER)
   async obtener(
     @Param('atributoId', ParseIntPipe) atributoId: number,
-  ): Promise<AtributoResponseDto> {
+  ): Promise<AtributoDetalleResponseDto> {
     return AtributoPresenter.detalle(
       await this.obtenerAtributo.execute({ atributoId }),
     );
@@ -72,7 +75,7 @@ export class AtributoController {
   async crear(
     @Body() dto: CrearAtributoDto,
     @Actor() actor: ActorHttp,
-  ): Promise<AtributoResponseDto> {
+  ): Promise<AtributoDetalleResponseDto> {
     const { atributoId } = await this.crearAtributo.execute({
       ...dto,
       actor: origenDe(actor),
@@ -88,7 +91,7 @@ export class AtributoController {
     @Param('atributoId', ParseIntPipe) atributoId: number,
     @Body() dto: ActualizarAtributoDto,
     @Actor() actor: ActorHttp,
-  ): Promise<AtributoResponseDto> {
+  ): Promise<AtributoDetalleResponseDto> {
     await this.actualizarAtributo.execute({
       ...dto,
       atributoId,
@@ -105,7 +108,7 @@ export class AtributoController {
   async activar(
     @Param('atributoId', ParseIntPipe) atributoId: number,
     @Actor() actor: ActorHttp,
-  ): Promise<AtributoResponseDto> {
+  ): Promise<AtributoDetalleResponseDto> {
     await this.cambiarEstado.execute({
       atributoId,
       activo: true,
@@ -122,7 +125,7 @@ export class AtributoController {
   async desactivar(
     @Param('atributoId', ParseIntPipe) atributoId: number,
     @Actor() actor: ActorHttp,
-  ): Promise<AtributoResponseDto> {
+  ): Promise<AtributoDetalleResponseDto> {
     await this.cambiarEstado.execute({
       atributoId,
       activo: false,

@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import {
+  Prisma,
+  TipoDocumentoCliente as TipoDocumentoClientePrisma,
+} from '@prisma/client';
 
 import {
   aDesplazamiento,
@@ -11,8 +14,10 @@ import { PrismaTransaccional } from 'src/common/transaccion/prisma-transaccional
 import {
   ClienteDetalle,
   ClienteFiltros,
+  ClienteResumen,
 } from '../../application/queries/cliente.read-model';
 import { ClienteQueryPort } from '../../application/queries/cliente-query.port';
+import { TipoDocumentoCliente } from '../../domain/enums/tipo-documento-cliente.enum';
 import { OrdenCliente } from '../../domain/enums/orden-cliente.enum';
 import { TIPOPERSONA_DOMINIO } from './cliente-prisma.mapper';
 
@@ -41,12 +46,73 @@ const SELECT = {
   actualizadoEn: true,
 } satisfies Prisma.ClienteSelect;
 
-const aDetalle = (
+const TIPODOC_DOMINIO: Record<
+  TipoDocumentoClientePrisma,
+  TipoDocumentoCliente
+> = {
+  NIT: TipoDocumentoCliente.NIT,
+  CUI: TipoDocumentoCliente.CUI,
+  EXT: TipoDocumentoCliente.EXT,
+};
+
+const SELECT_DETALLE = {
+  ...SELECT,
+  documentos: {
+    orderBy: { id: 'asc' },
+    select: { id: true, tipo: true, numero: true, esFiscal: true },
+  },
+  contactos: {
+    orderBy: { id: 'asc' },
+    select: {
+      id: true,
+      nombre: true,
+      puesto: true,
+      telefono: true,
+      correo: true,
+      esPrincipal: true,
+    },
+  },
+  direcciones: {
+    orderBy: { id: 'asc' },
+    select: {
+      id: true,
+      alias: true,
+      direccion: true,
+      departamentoId: true,
+      municipioId: true,
+      referencia: true,
+      latitud: true,
+      longitud: true,
+      esPrincipal: true,
+    },
+  },
+} satisfies Prisma.ClienteSelect;
+
+const aResumen = (
   f: Prisma.ClienteGetPayload<{ select: typeof SELECT }>,
-): ClienteDetalle => ({
+): ClienteResumen => ({
   ...f,
   tipoPersona: TIPOPERSONA_DOMINIO[f.tipoPersona],
 });
+
+const aDetalle = (
+  f: Prisma.ClienteGetPayload<{ select: typeof SELECT_DETALLE }>,
+): ClienteDetalle => {
+  const { documentos, contactos, direcciones, ...base } = f;
+  return {
+    ...aResumen(base),
+    documentos: documentos.map((d) => ({
+      ...d,
+      tipo: TIPODOC_DOMINIO[d.tipo],
+    })),
+    contactos,
+    direcciones: direcciones.map((d) => ({
+      ...d,
+      latitud: d.latitud?.toString() ?? null,
+      longitud: d.longitud?.toString() ?? null,
+    })),
+  };
+};
 
 @Injectable()
 export class ClientePrismaQuery implements ClienteQueryPort {
@@ -54,7 +120,7 @@ export class ClientePrismaQuery implements ClienteQueryPort {
 
   async findMany(
     filtros: ClienteFiltros,
-  ): Promise<ResultadoPaginado<ClienteDetalle>> {
+  ): Promise<ResultadoPaginado<ClienteResumen>> {
     const where = this.construirWhere(filtros);
 
     const [filas, total] = await this.transaccional.ejecutar(async () => {
@@ -70,13 +136,13 @@ export class ClientePrismaQuery implements ClienteQueryPort {
       ]);
     });
 
-    return crearResultadoPaginado(filas.map(aDetalle), total, filtros);
+    return crearResultadoPaginado(filas.map(aResumen), total, filtros);
   }
 
   async findDetail(id: number): Promise<ClienteDetalle | null> {
     const fila = await this.transaccional.cliente.cliente.findUnique({
       where: { id },
-      select: SELECT,
+      select: SELECT_DETALLE,
     });
     return fila ? aDetalle(fila) : null;
   }
