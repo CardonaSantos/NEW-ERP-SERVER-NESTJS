@@ -18,16 +18,9 @@
 /// [08] Plataforma: archivos (imágenes y documentos)
 /// [09] Plataforma: tokens de cuenta (invitación, contraseña, correo)
 /// [10] Plataforma: outbox de eventos
+///
+/// Catálogo vive en catalogo.prisma (secciones 11 a 14).
 /// ======================================================================
-
-generator client {
-  provider = "prisma-client-js"
-}
-
-datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
-}
 
 /// ======================================================================
 /// [01] EMPRESA, SUCURSALES Y GEOGRAFÍA
@@ -96,7 +89,8 @@ model AfiliacionIva {
   nombre String
   activa Boolean @default(true)
 
-  empresas Empresa[]
+  empresas    Empresa[]
+  proveedores Proveedor[]
 }
 
 /// Régimen de ISR (UTILIDADES, OPCIONAL_SIMPLIFICADO, NO_APLICA…).
@@ -105,7 +99,8 @@ model RegimenIsr {
   nombre String
   activo Boolean @default(true)
 
-  empresas Empresa[]
+  empresas    Empresa[]
+  proveedores Proveedor[]
 }
 
 /// Certificadores FEL autorizados por la SAT (INFILE, DIGIFACT…). Las
@@ -125,8 +120,9 @@ model Departamento {
   codigo String @unique
   nombre String @unique
 
-  municipios Municipio[]
-  sucursales Sucursal[]
+  municipios         Municipio[]
+  sucursales         Sucursal[]
+  direccionesCliente ClienteDireccion[]
 }
 
 model Municipio {
@@ -137,8 +133,9 @@ model Municipio {
   codigo         String? @unique
   nombre         String
 
-  departamento Departamento @relation(fields: [departamentoId], references: [id], onDelete: Restrict)
-  sucursales   Sucursal[]
+  departamento       Departamento       @relation(fields: [departamentoId], references: [id], onDelete: Restrict)
+  sucursales         Sucursal[]
+  direccionesCliente ClienteDireccion[]
 
   @@unique([departamentoId, nombre])
 }
@@ -247,6 +244,9 @@ model Usuario {
   eventosOutbox         EventoOutbox[]         @relation("EventoOutboxUsuario")
   eventosOutboxActor    EventoOutbox[]         @relation("EventoOutboxActor")
   archivosSubidos       Archivo[]              @relation("ArchivoSubidoPor")
+  productosCreados      Producto[]             @relation("ProductoCreadoPor")
+  clientesCreados       Cliente[]              @relation("ClienteCreadoPor")
+  proveedoresCreados    Proveedor[]            @relation("ProveedorCreadoPor")
 
   @@index([activo])
 }
@@ -832,10 +832,14 @@ model Archivo {
   /// Borrado lógico; un proceso de fondo borra el objeto del bucket.
   eliminadoEn DateTime?
 
-  subidoPor    Usuario?          @relation("ArchivoSubidoPor", fields: [subidoPorId], references: [id], onDelete: SetNull)
-  empresaLogo  Empresa?          @relation("EmpresaLogo")
-  perfilAvatar PerfilUsuario?    @relation("PerfilAvatar")
-  variantes    ArchivoVariante[]
+  subidoPor        Usuario?          @relation("ArchivoSubidoPor", fields: [subidoPorId], references: [id], onDelete: SetNull)
+  empresaLogo      Empresa?          @relation("EmpresaLogo")
+  perfilAvatar     PerfilUsuario?    @relation("PerfilAvatar")
+  variantes        ArchivoVariante[]
+  categoriaImagen  Categoria[]       @relation("CategoriaImagen")
+  productoImagenes ProductoImagen[]  @relation("ProductoImagenArchivo")
+  clienteArchivo   ClienteArchivo?   @relation("ClienteArchivoArchivo")
+  proveedorArchivo ProveedorArchivo? @relation("ProveedorArchivoArchivo")
 
   @@index([sha256])
   @@index([subidoPorId, creadoEn])
