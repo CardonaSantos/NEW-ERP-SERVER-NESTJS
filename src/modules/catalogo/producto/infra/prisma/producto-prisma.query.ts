@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, TipoProducto as TipoProductoPrisma } from '@prisma/client';
 
 import {
   aDesplazamiento,
@@ -11,10 +11,12 @@ import { PrismaTransaccional } from 'src/common/transaccion/prisma-transaccional
 import {
   ProductoDetalle,
   ProductoFiltros,
+  ProductoResumen,
 } from '../../application/queries/producto.read-model';
 import { ProductoQueryPort } from '../../application/queries/producto-query.port';
 import { OrdenProducto } from '../../domain/enums/orden-producto.enum';
 import { TIPOPRODUCTO_DOMINIO } from './producto-prisma.mapper';
+import { TIPOCODIGO_DOMINIO } from './producto-variante-prisma.mapper';
 
 const ORDEN: Record<
   OrdenProducto,
@@ -46,12 +48,54 @@ const SELECT = {
   actualizadoEn: true,
 } satisfies Prisma.ProductoSelect;
 
-const aDetalle = (
+const SELECT_DETALLE = {
+  ...SELECT,
+  variantes: {
+    orderBy: [{ esPredeterminada: 'desc' }, { orden: 'asc' }, { id: 'asc' }],
+    select: {
+      id: true,
+      sku: true,
+      nombre: true,
+      esPredeterminada: true,
+      pesoGramos: true,
+      largoCm: true,
+      anchoCm: true,
+      altoCm: true,
+      orden: true,
+      activa: true,
+      codigos: {
+        orderBy: { id: 'asc' },
+        select: { codigo: true, tipo: true, unidadId: true },
+      },
+    },
+  },
+} satisfies Prisma.ProductoSelect;
+
+const aResumen = (
   f: Prisma.ProductoGetPayload<{ select: typeof SELECT }>,
-): ProductoDetalle => ({
+): ProductoResumen => ({
   ...f,
   tipo: TIPOPRODUCTO_DOMINIO[f.tipo],
 });
+
+const aDetalle = (
+  f: Prisma.ProductoGetPayload<{ select: typeof SELECT_DETALLE }>,
+): ProductoDetalle => {
+  const { variantes, ...base } = f;
+  return {
+    ...aResumen(base),
+    variantes: variantes.map((v) => ({
+      ...v,
+      largoCm: v.largoCm?.toNumber() ?? null,
+      anchoCm: v.anchoCm?.toNumber() ?? null,
+      altoCm: v.altoCm?.toNumber() ?? null,
+      codigos: v.codigos.map((c) => ({
+        ...c,
+        tipo: TIPOCODIGO_DOMINIO[c.tipo],
+      })),
+    })),
+  };
+};
 
 @Injectable()
 export class ProductoPrismaQuery implements ProductoQueryPort {
@@ -59,7 +103,7 @@ export class ProductoPrismaQuery implements ProductoQueryPort {
 
   async findMany(
     filtros: ProductoFiltros,
-  ): Promise<ResultadoPaginado<ProductoDetalle>> {
+  ): Promise<ResultadoPaginado<ProductoResumen>> {
     const where = this.construirWhere(filtros);
 
     const [filas, total] = await this.transaccional.ejecutar(async () => {
@@ -75,13 +119,13 @@ export class ProductoPrismaQuery implements ProductoQueryPort {
       ]);
     });
 
-    return crearResultadoPaginado(filas.map(aDetalle), total, filtros);
+    return crearResultadoPaginado(filas.map(aResumen), total, filtros);
   }
 
   async findDetail(id: number): Promise<ProductoDetalle | null> {
     const fila = await this.transaccional.cliente.producto.findUnique({
       where: { id },
-      select: SELECT,
+      select: SELECT_DETALLE,
     });
     return fila ? aDetalle(fila) : null;
   }
@@ -95,9 +139,31 @@ export class ProductoPrismaQuery implements ProductoQueryPort {
   private construirWhere(f: ProductoFiltros): Prisma.ProductoWhereInput {
     return {
       ...(f.activo !== null ? { activo: f.activo } : {}),
+      ...(f.categoriaId !== null ? { categoriaId: f.categoriaId } : {}),
+      ...(f.marcaId !== null ? { marcaId: f.marcaId } : {}),
+      ...(f.tipo !== null ? { tipo: f.tipo as TipoProductoPrisma } : {}),
+      // Por nombre, por SKU o por cualquier código de barras de sus variantes.
       ...(f.search
         ? {
-            OR: [{ nombre: { contains: f.search, mode: 'insensitive' } }],
+            OR: [
+              { nombre: { contains: f.search, mode: 'insensitive' } },
+              {
+                variantes: {
+                  some: {
+                    OR: [
+                      { sku: { contains: f.search, mode: 'insensitive' } },
+                      {
+                        codigos: {
+                          some: {
+                            codigo: { contains: f.search, mode: 'insensitive' },
+                          },
+                        },
+                      },
+                    ],
+                  },
+                },
+              },
+            ],
           }
         : {}),
     };

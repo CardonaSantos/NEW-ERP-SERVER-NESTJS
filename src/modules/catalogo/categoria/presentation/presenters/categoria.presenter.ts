@@ -1,5 +1,11 @@
-import { CategoriaDetalle } from '../../application/queries/categoria.read-model';
-import { CategoriaResponseDto } from '../dto/categoria-response.dto';
+import {
+  CategoriaDetalle,
+  CategoriaNodo,
+} from '../../application/queries/categoria.read-model';
+import {
+  CategoriaNodoResponseDto,
+  CategoriaResponseDto,
+} from '../dto/categoria-response.dto';
 
 export class CategoriaPresenter {
   static detalle(d: CategoriaDetalle): CategoriaResponseDto {
@@ -13,6 +19,17 @@ export class CategoriaPresenter {
       activa: d.activa,
       creadoEn: d.creadoEn.toISOString(),
       actualizadoEn: d.actualizadoEn.toISOString(),
+    };
+  }
+
+  static nodo(n: CategoriaNodo): CategoriaNodoResponseDto {
+    return {
+      id: n.id,
+      nombre: n.nombre,
+      slug: n.slug,
+      orden: n.orden,
+      activa: n.activa,
+      hijas: n.hijas.map((h) => CategoriaPresenter.nodo(h)),
     };
   }
 }

@@ -2,23 +2,33 @@ import { Module } from '@nestjs/common';
 
 import { AuditoriaModule } from 'src/modules/plataforma/auditoria/auditoria.module';
 
+import { CategoriaModule } from '../categoria/categoria.module';
+import { MarcaModule } from '../marca/marca.module';
+import { UnidadModule } from '../unidad/unidad.module';
+
 import { ProductoFacade } from './application/facade/producto.facade';
 import { PRODUCTO_QUERY } from './application/queries/producto-query.port';
 import { ActualizarProductoUseCase } from './application/use-cases/actualizar-producto.use-case';
 import { CambiarEstadoProductoUseCase } from './application/use-cases/cambiar-estado-producto.use-case';
 import { ComprobarProductoDisponiblesUseCase } from './application/use-cases/comprobar-productos-disponibles.use-case';
+import { ActualizarVarianteUseCase } from './application/use-cases/actualizar-variante.use-case';
+import { CambiarEstadoVarianteUseCase } from './application/use-cases/cambiar-estado-variante.use-case';
+import { CrearVarianteUseCase } from './application/use-cases/crear-variante.use-case';
 import { CrearProductoUseCase } from './application/use-cases/crear-producto.use-case';
 import { ListarProductoUseCase } from './application/use-cases/listar-productos.use-case';
 import { ObtenerProductoUseCase } from './application/use-cases/obtener-producto.use-case';
 import { PRODUCTO_REPOSITORY } from './domain/ports/producto-repository.port';
+import { PRODUCTO_VARIANTE_REPOSITORY } from './domain/ports/producto-variante-repository.port';
 import { ProductoPrismaQuery } from './infra/prisma/producto-prisma.query';
+import { ProductoVariantePrismaRepository } from './infra/prisma/producto-variante-prisma.repository';
 import { ProductoPrismaRepository } from './infra/prisma/producto-prisma.repository';
 import { ProductoController } from './presentation/http/producto.controller';
+import { ProductoVarianteController } from './presentation/http/producto-variante.controller';
 import { PRODUCTO } from './public/producto.facade.port';
 
 @Module({
-  imports: [AuditoriaModule],
-  controllers: [ProductoController],
+  imports: [AuditoriaModule, CategoriaModule, MarcaModule, UnidadModule],
+  controllers: [ProductoController, ProductoVarianteController],
   providers: [
     // Casos de uso
     ListarProductoUseCase,
@@ -27,11 +37,18 @@ import { PRODUCTO } from './public/producto.facade.port';
     ActualizarProductoUseCase,
     ComprobarProductoDisponiblesUseCase,
     CambiarEstadoProductoUseCase,
+    CrearVarianteUseCase,
+    ActualizarVarianteUseCase,
+    CambiarEstadoVarianteUseCase,
     // Fachada
     ProductoFacade,
     { provide: PRODUCTO, useExisting: ProductoFacade },
     // Adaptadores
     { provide: PRODUCTO_REPOSITORY, useClass: ProductoPrismaRepository },
+    {
+      provide: PRODUCTO_VARIANTE_REPOSITORY,
+      useClass: ProductoVariantePrismaRepository,
+    },
     { provide: PRODUCTO_QUERY, useClass: ProductoPrismaQuery },
   ],
   exports: [PRODUCTO],

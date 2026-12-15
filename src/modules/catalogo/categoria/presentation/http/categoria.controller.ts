@@ -5,6 +5,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseBoolPipe,
   ParseIntPipe,
   Patch,
   Post,
@@ -28,11 +29,15 @@ import { ActualizarCategoriaUseCase } from '../../application/use-cases/actualiz
 import { CambiarEstadoCategoriaUseCase } from '../../application/use-cases/cambiar-estado-categoria.use-case';
 import { CrearCategoriaUseCase } from '../../application/use-cases/crear-categoria.use-case';
 import { ListarCategoriaUseCase } from '../../application/use-cases/listar-categorias.use-case';
+import { ObtenerArbolCategoriasUseCase } from '../../application/use-cases/obtener-arbol-categorias.use-case';
 import { ObtenerCategoriaUseCase } from '../../application/use-cases/obtener-categoria.use-case';
 import { ActualizarCategoriaDto } from '../dto/actualizar-categoria.dto';
 import { CrearCategoriaDto } from '../dto/crear-categoria.dto';
 import { ListarCategoriaQueryDto } from '../dto/listar-categorias-query.dto';
-import { CategoriaResponseDto } from '../dto/categoria-response.dto';
+import {
+  CategoriaNodoResponseDto,
+  CategoriaResponseDto,
+} from '../dto/categoria-response.dto';
 import { CategoriaPresenter } from '../presenters/categoria.presenter';
 
 @ApiTags('categorias')
@@ -44,6 +49,7 @@ export class CategoriaController {
     private readonly crearCategoria: CrearCategoriaUseCase,
     private readonly actualizarCategoria: ActualizarCategoriaUseCase,
     private readonly cambiarEstado: CambiarEstadoCategoriaUseCase,
+    private readonly obtenerArbol: ObtenerArbolCategoriasUseCase,
   ) {}
 
   @Get()
@@ -55,6 +61,17 @@ export class CategoriaController {
       await this.listarCategoria.execute(query),
       CategoriaPresenter.detalle,
     );
+  }
+
+  /** Todas las categorías anidadas, para el selector. */
+  @Get('arbol')
+  @Requiere(PERMISOS_CATALOGO.PRODUCTO_VER)
+  async arbol(
+    @Query('soloActivas', new ParseBoolPipe({ optional: true }))
+    soloActivas?: boolean,
+  ): Promise<CategoriaNodoResponseDto[]> {
+    const raices = await this.obtenerArbol.execute({ soloActivas });
+    return raices.map((n) => CategoriaPresenter.nodo(n));
   }
 
   @Get(':categoriaId')

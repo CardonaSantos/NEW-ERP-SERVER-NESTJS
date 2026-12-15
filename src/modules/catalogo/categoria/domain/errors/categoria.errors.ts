@@ -47,3 +47,27 @@ export class CategoriaModificadaError extends DomainError {
     super('Otro usuario cambió la categoría. Recarga e inténtalo de nuevo.');
   }
 }
+
+export class CategoriaPadreNoDisponibleError extends DomainError {
+  readonly codigo = 'CATEGORIA_PADRE_NO_DISPONIBLE';
+  readonly tipo = 'INVALIDO';
+  constructor() {
+    super('La categoría padre no existe o está inactiva.');
+  }
+}
+
+export class CategoriaCicloError extends DomainError {
+  readonly codigo = 'CATEGORIA_CICLO';
+  readonly tipo = 'INVALIDO';
+  constructor() {
+    super('Una categoría no puede quedar dentro de sí misma ni de sus hijas.');
+  }
+}
+
+export class CategoriaConHijasActivasError extends DomainError {
+  readonly codigo = 'CATEGORIA_CON_HIJAS_ACTIVAS';
+  readonly tipo = 'CONFLICTO';
+  constructor() {
+    super('Desactiva primero las categorías hijas.');
+  }
+}

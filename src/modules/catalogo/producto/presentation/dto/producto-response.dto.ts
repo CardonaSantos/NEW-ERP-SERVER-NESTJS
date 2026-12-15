@@ -1,3 +1,4 @@
+import { TipoCodigo } from '../../domain/enums/tipo-codigo.enum';
 import { TipoProducto } from '../../domain/enums/tipo-producto.enum';
 export class ProductoResponseDto {
   id!: number;
@@ -19,4 +20,28 @@ export class ProductoResponseDto {
   creadoPorId!: number | null;
   creadoEn!: string;
   actualizadoEn!: string;
+}
+
+export class VarianteCodigoResponseDto {
+  codigo!: string;
+  tipo!: TipoCodigo;
+  unidadId!: number | null;
+}
+
+export class VarianteResponseDto {
+  id!: number;
+  sku!: string;
+  nombre!: string | null;
+  esPredeterminada!: boolean;
+  pesoGramos!: number | null;
+  largoCm!: number | null;
+  anchoCm!: number | null;
+  altoCm!: number | null;
+  orden!: number;
+  activa!: boolean;
+  codigos!: VarianteCodigoResponseDto[];
+}
+
+export class ProductoDetalleResponseDto extends ProductoResponseDto {
+  variantes!: VarianteResponseDto[];
 }

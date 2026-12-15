@@ -32,7 +32,10 @@ import { ObtenerProductoUseCase } from '../../application/use-cases/obtener-prod
 import { ActualizarProductoDto } from '../dto/actualizar-producto.dto';
 import { CrearProductoDto } from '../dto/crear-producto.dto';
 import { ListarProductoQueryDto } from '../dto/listar-productos-query.dto';
-import { ProductoResponseDto } from '../dto/producto-response.dto';
+import {
+  ProductoDetalleResponseDto,
+  ProductoResponseDto,
+} from '../dto/producto-response.dto';
 import { ProductoPresenter } from '../presenters/producto.presenter';
 
 @ApiTags('productos')
@@ -53,7 +56,7 @@ export class ProductoController {
   ): Promise<RespuestaPaginada<ProductoResponseDto>> {
     return presentarPaginado(
       await this.listarProducto.execute(query),
-      ProductoPresenter.detalle,
+      ProductoPresenter.resumen,
     );
   }
 
@@ -61,7 +64,7 @@ export class ProductoController {
   @Requiere(PERMISOS_CATALOGO.PRODUCTO_VER)
   async obtener(
     @Param('productoId', ParseIntPipe) productoId: number,
-  ): Promise<ProductoResponseDto> {
+  ): Promise<ProductoDetalleResponseDto> {
     return ProductoPresenter.detalle(
       await this.obtenerProducto.execute({ productoId }),
     );
@@ -72,7 +75,7 @@ export class ProductoController {
   async crear(
     @Body() dto: CrearProductoDto,
     @Actor() actor: ActorHttp,
-  ): Promise<ProductoResponseDto> {
+  ): Promise<ProductoDetalleResponseDto> {
     const { productoId } = await this.crearProducto.execute({
       ...dto,
       actor: origenDe(actor),
@@ -88,7 +91,7 @@ export class ProductoController {
     @Param('productoId', ParseIntPipe) productoId: number,
     @Body() dto: ActualizarProductoDto,
     @Actor() actor: ActorHttp,
-  ): Promise<ProductoResponseDto> {
+  ): Promise<ProductoDetalleResponseDto> {
     await this.actualizarProducto.execute({
       ...dto,
       productoId,
@@ -105,7 +108,7 @@ export class ProductoController {
   async activar(
     @Param('productoId', ParseIntPipe) productoId: number,
     @Actor() actor: ActorHttp,
-  ): Promise<ProductoResponseDto> {
+  ): Promise<ProductoDetalleResponseDto> {
     await this.cambiarEstado.execute({
       productoId,
       activo: true,
@@ -122,7 +125,7 @@ export class ProductoController {
   async desactivar(
     @Param('productoId', ParseIntPipe) productoId: number,
     @Actor() actor: ActorHttp,
-  ): Promise<ProductoResponseDto> {
+  ): Promise<ProductoDetalleResponseDto> {
     await this.cambiarEstado.execute({
       productoId,
       activo: false,

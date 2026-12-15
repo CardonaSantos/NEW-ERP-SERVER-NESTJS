@@ -1,3 +1,4 @@
+import { TipoProducto } from '../enums/tipo-producto.enum';
 import { ProductoInvalidoError } from '../errors/producto.errors';
 import { ProductoEntity } from './producto.entity';
 
@@ -58,6 +59,50 @@ describe('ProductoEntity', () => {
 
   it('hydrate exige identificador', () => {
     expect(() => ProductoEntity.hydrate(nueva().toPrimitives())).toThrow(
+      ProductoInvalidoError,
+    );
+  });
+
+  it('un servicio o un kit no lleva serie ni lote', () => {
+    for (const tipo of [TipoProducto.SERVICIO, TipoProducto.KIT]) {
+      expect(() =>
+        ProductoEntity.create(
+          {
+            nombre: 'X',
+            categoriaId: 1,
+            unidadBaseId: 1,
+            tipo,
+            manejaSerie: true,
+          },
+          ahora,
+        ),
+      ).toThrow(ProductoInvalidoError);
+    }
+    expect(() =>
+      hidratada().actualizar(
+        { tipo: TipoProducto.SERVICIO, manejaLote: true },
+        despues,
+      ),
+    ).toThrow(ProductoInvalidoError);
+  });
+
+  it('debe poder venderse o comprarse', () => {
+    expect(() =>
+      ProductoEntity.create(
+        {
+          nombre: 'X',
+          categoriaId: 1,
+          unidadBaseId: 1,
+          seVende: false,
+          seCompra: false,
+        },
+        ahora,
+      ),
+    ).toThrow(ProductoInvalidoError);
+
+    const x = hidratada();
+    expect(x.actualizar({ seVende: false }, despues)).toEqual(['seVende']);
+    expect(() => x.actualizar({ seCompra: false }, despues)).toThrow(
       ProductoInvalidoError,
     );
   });

@@ -11,6 +11,7 @@ import {
   AuditoriaFacadePort,
 } from 'src/modules/plataforma/auditoria/public/auditoria.facade.port';
 
+import { validarPadre } from '../validar-padre';
 import { CategoriaEntity } from '../../domain/entities/categoria.entity';
 import {
   CATEGORIA_REPOSITORY,
@@ -39,6 +40,7 @@ export class CrearCategoriaUseCase {
 
     return this.unidad.ejecutar(async () => {
       const nueva = CategoriaEntity.create({ ...datos }, this.reloj.ahora());
+      await validarPadre(this.repositorio, nueva.padreId, null);
       const creada = await this.repositorio.create(nueva);
 
       await this.auditoria.registrar({

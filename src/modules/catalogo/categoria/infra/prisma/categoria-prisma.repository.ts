@@ -45,6 +45,10 @@ export class CategoriaPrismaRepository implements CategoriaRepositoryPort {
     return r ? CategoriaPrismaMapper.toDomain(r) : null;
   }
 
+  contarHijasActivas(id: number): Promise<number> {
+    return this.db.categoria.count({ where: { padreId: id, activa: true } });
+  }
+
   async create(entity: CategoriaEntity): Promise<CategoriaEntity> {
     try {
       const r = await this.db.categoria.create({

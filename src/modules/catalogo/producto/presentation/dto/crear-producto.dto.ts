@@ -1,5 +1,7 @@
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsEnum,
   IsInt,
@@ -11,12 +13,34 @@ import {
   MaxLength,
   Min,
   ValidateIf,
+  ValidateNested,
 } from 'class-validator';
 
+import { TipoCodigo } from '../../domain/enums/tipo-codigo.enum';
 import { TipoProducto } from '../../domain/enums/tipo-producto.enum';
 
 const recortar = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
+
+export class CodigoVarianteDto {
+  /** Código de barras o alterno, sin espacios. */
+  @Transform(recortar)
+  @IsString()
+  @Length(1, 64)
+  codigo!: string;
+
+  /** BARRAS o ALTERNO. Por defecto BARRAS. */
+  @IsOptional()
+  @IsEnum(TipoCodigo)
+  tipo?: TipoCodigo;
+
+  /** Unidad a la que pertenece el código (caja, fardo…). */
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsInt()
+  @Min(1)
+  unidadId?: number | null;
+}
 
 export class CrearProductoDto {
   /** Nombre del producto. */
@@ -96,4 +120,26 @@ export class CrearProductoDto {
   })
   @MaxLength(120)
   slug?: string | null;
+
+  /** SKU de la variante predeterminada. Sin él se arma con el id del producto. */
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsString()
+  @MaxLength(50)
+  sku?: string | null;
+
+  /** Peso en gramos de la variante predeterminada. */
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsInt()
+  @Min(1)
+  pesoGramos?: number | null;
+
+  /** Códigos de barras de la variante predeterminada. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => CodigoVarianteDto)
+  codigos?: CodigoVarianteDto[];
 }

@@ -110,6 +110,14 @@ export class CategoriaEntity {
     return this.props.id;
   }
 
+  get activa(): boolean {
+    return this.props.activa;
+  }
+
+  get padreId(): number | null {
+    return this.props.padreId;
+  }
+
   get actualizadoEn(): Date {
     return new Date(this.props.actualizadoEn);
   }

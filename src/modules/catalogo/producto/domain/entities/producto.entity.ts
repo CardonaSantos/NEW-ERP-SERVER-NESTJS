@@ -18,47 +18,60 @@ import {
 
 const error = (mensaje: string) => new ProductoInvalidoError(mensaje);
 
+/** Reglas que cruzan varios campos (la BD las repite con CHECK). */
+function validarReglas(p: ProductoProps): ProductoProps {
+  if (p.tipo !== TipoProducto.BIEN && (p.manejaSerie || p.manejaLote)) {
+    throw error('Un servicio o un kit no maneja series ni lotes.');
+  }
+  if (!p.seVende && !p.seCompra) {
+    throw error('El producto debe poder venderse o comprarse.');
+  }
+  return p;
+}
+
 export class ProductoEntity {
   private constructor(private props: ProductoProps) {}
 
   static create(input: CrearProductoProps, ahora: Date): ProductoEntity {
-    return new ProductoEntity({
-      id: null,
-      nombre: textoRequerido(input.nombre, 'El nombre', 200, error),
-      descripcion: textoLargoOpcional(
-        input.descripcion,
-        'La descripción',
-        2000,
-        error,
-      ),
-      tipo: enumValido(
-        input.tipo ?? TipoProducto.BIEN,
-        TipoProducto,
-        'El tipo',
-        error,
-      ),
-      categoriaId: idRequerido(input.categoriaId, 'La categoría', error),
-      marcaId: idOpcional(input.marcaId, 'La marca', error),
-      unidadBaseId: idRequerido(input.unidadBaseId, 'La unidad base', error),
-      manejaSerie: input.manejaSerie ?? false,
-      manejaLote: input.manejaLote ?? false,
-      seVende: input.seVende ?? true,
-      seCompra: input.seCompra ?? true,
-      garantiaDias: enteroOpcional(
-        input.garantiaDias,
-        'La garantía',
-        0,
-        3650,
-        error,
-      ),
-      exentoIva: input.exentoIva ?? false,
-      slug: slugOpcional(input.slug, 'El slug', error),
-      activo: true,
-      desactivadoEn: null,
-      creadoPorId: input.creadoPorId ?? null,
-      creadoEn: new Date(ahora),
-      actualizadoEn: new Date(ahora),
-    });
+    return new ProductoEntity(
+      validarReglas({
+        id: null,
+        nombre: textoRequerido(input.nombre, 'El nombre', 200, error),
+        descripcion: textoLargoOpcional(
+          input.descripcion,
+          'La descripción',
+          2000,
+          error,
+        ),
+        tipo: enumValido(
+          input.tipo ?? TipoProducto.BIEN,
+          TipoProducto,
+          'El tipo',
+          error,
+        ),
+        categoriaId: idRequerido(input.categoriaId, 'La categoría', error),
+        marcaId: idOpcional(input.marcaId, 'La marca', error),
+        unidadBaseId: idRequerido(input.unidadBaseId, 'La unidad base', error),
+        manejaSerie: input.manejaSerie ?? false,
+        manejaLote: input.manejaLote ?? false,
+        seVende: input.seVende ?? true,
+        seCompra: input.seCompra ?? true,
+        garantiaDias: enteroOpcional(
+          input.garantiaDias,
+          'La garantía',
+          0,
+          3650,
+          error,
+        ),
+        exentoIva: input.exentoIva ?? false,
+        slug: slugOpcional(input.slug, 'El slug', error),
+        activo: true,
+        desactivadoEn: null,
+        creadoPorId: input.creadoPorId ?? null,
+        creadoEn: new Date(ahora),
+        actualizadoEn: new Date(ahora),
+      }),
+    );
   }
 
   static hydrate(props: ProductoProps): ProductoEntity {
@@ -126,6 +139,8 @@ export class ProductoEntity {
     if (cambios.slug !== undefined) {
       s.slug = slugOpcional(cambios.slug, 'El slug', error);
     }
+
+    validarReglas(s);
 
     const cambiados = (
       [

@@ -9,3 +9,12 @@ export class CategoriaResponseDto {
   creadoEn!: string;
   actualizadoEn!: string;
 }
+
+export class CategoriaNodoResponseDto {
+  id!: number;
+  nombre!: string;
+  slug!: string;
+  orden!: number;
+  activa!: boolean;
+  hijas!: CategoriaNodoResponseDto[];
+}

@@ -5,6 +5,10 @@ import { OrdenCategoria } from '../../domain/enums/orden-categoria.enum';
 export type CategoriaFiltros = Paginacion & {
   search: string | null;
   activa: boolean | null;
+  /** Solo las hijas directas de esta categoría. */
+  padreId: number | null;
+  /** Solo las de primer nivel. */
+  soloRaiz: boolean;
   sortBy: OrdenCategoria;
   sortDir: DireccionOrden;
 };
@@ -19,4 +23,18 @@ export type CategoriaDetalle = {
   activa: boolean;
   creadoEn: Date;
   actualizadoEn: Date;
+};
+
+export type CategoriaNodo = {
+  id: number;
+  nombre: string;
+  slug: string;
+  orden: number;
+  activa: boolean;
+  hijas: CategoriaNodo[];
+};
+
+/** Una categoría con la llave de su padre, para armar el árbol. */
+export type CategoriaPlana = Omit<CategoriaNodo, 'hijas'> & {
+  padreId: number | null;
 };

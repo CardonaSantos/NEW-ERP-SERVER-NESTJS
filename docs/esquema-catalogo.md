@@ -43,3 +43,22 @@ tabla lleva `sucursalId`.
 La variante de una imagen pertenece al mismo producto; los atributos de una variante son los del
 producto; los ciclos del árbol de categorías; un kit no se contiene a sí mismo; la unidad alterna
 no repite la unidad base.
+
+## Qué expone la API en esta etapa
+
+- **Catálogos simples:** unidades, marcas, etiquetas (se pueden eliminar) y grupos de cliente.
+- **Categorías:** el padre debe existir y estar activo, sin ciclos; no se desactiva con hijas activas;
+  `GET catalogo/categorias/arbol` devuelve el árbol y el listado filtra por `padreId` o `raiz`.
+- **Atributos** con sus valores (`PUT catalogo/atributos/:id/valores`).
+- **Productos:** nacen con su variante predeterminada (SKU propio o `P` + id de seis cifras) y sus
+  códigos de barras. Filtros por categoría, marca y tipo; la búsqueda mira nombre, SKU y códigos.
+  Variantes con `POST/PATCH catalogo/productos/:id/variantes`; los códigos de una variante se
+  reemplazan en bloque. Valida categoría, marca y unidad por las fachadas de cada submódulo.
+- **Clientes y proveedores** con contactos, direcciones, documentos y cuentas (`PUT` que reemplaza la
+  lista: filas con `id` se actualizan, sin `id` se crean, las ausentes se quitan). El detalle trae
+  todas sus listas.
+
+**Pendiente (etapas siguientes):** archivos adjuntos y fotos (requieren la subida de `Archivo` en
+Plataforma), unidades alternas, etiquetas, atributos y componentes de kit por producto, generación
+de variantes desde la matriz de atributos, `ProveedorVariante`, importación desde Excel y consulta
+de NIT en la SAT.

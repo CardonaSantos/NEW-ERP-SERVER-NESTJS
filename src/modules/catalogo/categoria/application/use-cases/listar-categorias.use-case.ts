@@ -18,6 +18,8 @@ export type ListarCategoriaInput = {
   limit?: number;
   search?: string;
   activa?: boolean;
+  padreId?: number;
+  raiz?: boolean;
   sortBy?: OrdenCategoria;
   sortDir?: DireccionOrden;
 };
@@ -35,6 +37,8 @@ export class ListarCategoriaUseCase {
       ...normalizarPaginacion(input),
       search: input.search ?? null,
       activa: input.activa ?? null,
+      padreId: input.padreId ?? null,
+      soloRaiz: input.raiz ?? false,
       sortBy: input.sortBy ?? OrdenCategoria.NOMBRE,
       sortDir: input.sortDir ?? 'asc',
     });

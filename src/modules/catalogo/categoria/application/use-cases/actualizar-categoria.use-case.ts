@@ -12,6 +12,7 @@ import {
   cambio,
 } from 'src/modules/plataforma/auditoria/public/auditoria.facade.port';
 
+import { validarPadre } from '../validar-padre';
 import { CategoriaNoEncontradaError } from '../../domain/errors/categoria.errors';
 import {
   CATEGORIA_REPOSITORY,
@@ -46,6 +47,9 @@ export class ActualizarCategoriaUseCase {
       const antes = existente.toPrimitives();
       const camposCambiados = existente.actualizar(cambios, this.reloj.ahora());
       if (camposCambiados.length === 0) return { camposCambiados };
+      if (camposCambiados.includes('padreId')) {
+        await validarPadre(this.repositorio, existente.padreId, categoriaId);
+      }
 
       await this.repositorio.update(existente, antes.actualizadoEn);
 

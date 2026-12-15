@@ -1,13 +1,17 @@
 import { ResultadoPaginado } from 'src/common/hexagonal/paginacion';
 
-import { ProductoDetalle, ProductoFiltros } from './producto.read-model';
+import {
+  ProductoDetalle,
+  ProductoFiltros,
+  ProductoResumen,
+} from './producto.read-model';
 
 export const PRODUCTO_QUERY = Symbol('PRODUCTO_QUERY');
 
 export interface ProductoQueryPort {
   findMany(
     filtros: ProductoFiltros,
-  ): Promise<ResultadoPaginado<ProductoDetalle>>;
+  ): Promise<ResultadoPaginado<ProductoResumen>>;
 
   findDetail(id: number): Promise<ProductoDetalle | null>;
 

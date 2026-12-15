@@ -11,7 +11,11 @@ import {
   AuditoriaFacadePort,
 } from 'src/modules/plataforma/auditoria/public/auditoria.facade.port';
 
-import { CategoriaNoEncontradaError } from '../../domain/errors/categoria.errors';
+import {
+  CategoriaConHijasActivasError,
+  CategoriaNoEncontradaError,
+  CategoriaPadreNoDisponibleError,
+} from '../../domain/errors/categoria.errors';
 import {
   CATEGORIA_REPOSITORY,
   CategoriaRepositoryPort,
@@ -49,6 +53,20 @@ export class CambiarEstadoCategoriaUseCase {
 
       const leidaEn = existente.actualizadoEn;
       const ahora = this.reloj.ahora();
+
+      if (input.activa && existente.padreId !== null) {
+        // Una hija no se reactiva bajo un padre inactivo.
+        const padre = await this.repositorio.findById(existente.padreId);
+        if (!padre?.activa) throw new CategoriaPadreNoDisponibleError();
+      }
+      if (
+        !input.activa &&
+        existente.activa &&
+        (await this.repositorio.contarHijasActivas(input.categoriaId)) > 0
+      ) {
+        throw new CategoriaConHijasActivasError();
+      }
+
       const cambio = input.activa
         ? existente.activar(ahora)
         : existente.desactivar(ahora);

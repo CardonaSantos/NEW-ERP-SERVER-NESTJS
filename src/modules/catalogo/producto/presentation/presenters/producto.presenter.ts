@@ -1,8 +1,14 @@
-import { ProductoDetalle } from '../../application/queries/producto.read-model';
-import { ProductoResponseDto } from '../dto/producto-response.dto';
+import {
+  ProductoDetalle,
+  ProductoResumen,
+} from '../../application/queries/producto.read-model';
+import {
+  ProductoDetalleResponseDto,
+  ProductoResponseDto,
+} from '../dto/producto-response.dto';
 
 export class ProductoPresenter {
-  static detalle(d: ProductoDetalle): ProductoResponseDto {
+  static resumen(d: ProductoResumen): ProductoResponseDto {
     return {
       id: d.id,
       nombre: d.nombre,
@@ -23,6 +29,16 @@ export class ProductoPresenter {
       creadoPorId: d.creadoPorId,
       creadoEn: d.creadoEn.toISOString(),
       actualizadoEn: d.actualizadoEn.toISOString(),
+    };
+  }
+
+  static detalle(d: ProductoDetalle): ProductoDetalleResponseDto {
+    return {
+      ...ProductoPresenter.resumen(d),
+      variantes: d.variantes.map((v) => ({
+        ...v,
+        codigos: v.codigos.map((c) => ({ ...c })),
+      })),
     };
   }
 }

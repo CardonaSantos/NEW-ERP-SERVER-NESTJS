@@ -11,6 +11,7 @@ import { PrismaTransaccional } from 'src/common/transaccion/prisma-transaccional
 import {
   CategoriaDetalle,
   CategoriaFiltros,
+  CategoriaPlana,
 } from '../../application/queries/categoria.read-model';
 import { CategoriaQueryPort } from '../../application/queries/categoria-query.port';
 import { OrdenCategoria } from '../../domain/enums/orden-categoria.enum';
@@ -67,6 +68,21 @@ export class CategoriaPrismaQuery implements CategoriaQueryPort {
     return crearResultadoPaginado(filas.map(aDetalle), total, filtros);
   }
 
+  findTodas(soloActivas: boolean): Promise<CategoriaPlana[]> {
+    return this.transaccional.cliente.categoria.findMany({
+      where: soloActivas ? { activa: true } : {},
+      orderBy: [{ orden: 'asc' }, { nombre: 'asc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        padreId: true,
+        nombre: true,
+        slug: true,
+        orden: true,
+        activa: true,
+      },
+    });
+  }
+
   async findDetail(id: number): Promise<CategoriaDetalle | null> {
     const fila = await this.transaccional.cliente.categoria.findUnique({
       where: { id },
@@ -84,6 +100,8 @@ export class CategoriaPrismaQuery implements CategoriaQueryPort {
   private construirWhere(f: CategoriaFiltros): Prisma.CategoriaWhereInput {
     return {
       ...(f.activa !== null ? { activa: f.activa } : {}),
+      ...(f.soloRaiz ? { padreId: null } : {}),
+      ...(f.padreId !== null ? { padreId: f.padreId } : {}),
       ...(f.search
         ? {
             OR: [

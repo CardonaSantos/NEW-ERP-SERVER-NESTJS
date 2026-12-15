@@ -9,6 +9,7 @@ import { CambiarEstadoCategoriaUseCase } from './application/use-cases/cambiar-e
 import { ComprobarCategoriaDisponiblesUseCase } from './application/use-cases/comprobar-categorias-disponibles.use-case';
 import { CrearCategoriaUseCase } from './application/use-cases/crear-categoria.use-case';
 import { ListarCategoriaUseCase } from './application/use-cases/listar-categorias.use-case';
+import { ObtenerArbolCategoriasUseCase } from './application/use-cases/obtener-arbol-categorias.use-case';
 import { ObtenerCategoriaUseCase } from './application/use-cases/obtener-categoria.use-case';
 import { CATEGORIA_REPOSITORY } from './domain/ports/categoria-repository.port';
 import { CategoriaPrismaQuery } from './infra/prisma/categoria-prisma.query';
@@ -23,6 +24,7 @@ import { CATEGORIA } from './public/categoria.facade.port';
     // Casos de uso
     ListarCategoriaUseCase,
     ObtenerCategoriaUseCase,
+    ObtenerArbolCategoriasUseCase,
     CrearCategoriaUseCase,
     ActualizarCategoriaUseCase,
     ComprobarCategoriaDisponiblesUseCase,

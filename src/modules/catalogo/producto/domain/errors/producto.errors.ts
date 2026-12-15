@@ -39,3 +39,27 @@ export class ProductoModificadoError extends DomainError {
     super('Otro usuario cambió el producto. Recarga e inténtalo de nuevo.');
   }
 }
+
+export class ProductoCategoriaNoDisponibleError extends DomainError {
+  readonly codigo = 'PRODUCTO_CATEGORIA_NO_DISPONIBLE';
+  readonly tipo = 'INVALIDO';
+  constructor() {
+    super('La categoría no existe o está inactiva.');
+  }
+}
+
+export class ProductoMarcaNoDisponibleError extends DomainError {
+  readonly codigo = 'PRODUCTO_MARCA_NO_DISPONIBLE';
+  readonly tipo = 'INVALIDO';
+  constructor() {
+    super('La marca no existe o está inactiva.');
+  }
+}
+
+export class ProductoUnidadNoDisponibleError extends DomainError {
+  readonly codigo = 'PRODUCTO_UNIDAD_NO_DISPONIBLE';
+  readonly tipo = 'INVALIDO';
+  constructor() {
+    super('La unidad no existe o está inactiva.');
+  }
+}
