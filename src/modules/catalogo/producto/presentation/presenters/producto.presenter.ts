@@ -41,9 +41,20 @@ export class ProductoPresenter {
     return {
       ...ProductoPresenter.resumen(d),
       creadoPor: d.creadoPor ? { ...d.creadoPor } : null,
+      etiquetas: d.etiquetas.map((e) => ({ ...e })),
+      unidadesAlternas: d.unidadesAlternas.map((u) => ({
+        unidad: { ...u.unidad },
+        factor: u.factor,
+      })),
+      atributos: d.atributos.map((a) => ({ ...a })),
+      componentes: d.componentes.map((c) => ({
+        ...c,
+        unidad: c.unidad ? { ...c.unidad } : null,
+      })),
       variantes: d.variantes.map((v) => ({
         ...v,
         codigos: v.codigos.map((c) => ({ ...c })),
+        valores: v.valores.map((x) => ({ ...x })),
       })),
     };
   }

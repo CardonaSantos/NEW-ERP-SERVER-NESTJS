@@ -52,6 +52,34 @@ export type VarianteCodigoLectura = {
   unidadId: number | null;
 };
 
+export type VarianteValorLectura = {
+  atributoId: number;
+  atributo: string;
+  valorId: number;
+  valor: string;
+  codigoColor: string | null;
+};
+
+export type UnidadAlternaLectura = {
+  unidad: UnidadLectura;
+  factor: number;
+};
+
+export type AtributoDelProductoLectura = {
+  id: number;
+  nombre: string;
+  orden: number;
+};
+
+export type ComponenteLectura = {
+  varianteId: number;
+  productoId: number;
+  sku: string;
+  nombre: string;
+  unidad: { id: number; codigo: string } | null;
+  cantidad: number;
+};
+
 export type VarianteLectura = {
   id: number;
   sku: string;
@@ -64,10 +92,16 @@ export type VarianteLectura = {
   orden: number;
   activa: boolean;
   codigos: VarianteCodigoLectura[];
+  valores: VarianteValorLectura[];
 };
 
 export type ProductoDetalle = ProductoResumen & {
   creadoPor: NombradoLectura | null;
+  etiquetas: NombradoLectura[];
+  unidadesAlternas: UnidadAlternaLectura[];
+  atributos: AtributoDelProductoLectura[];
+  /** Solo en un kit. */
+  componentes: ComponenteLectura[];
   variantes: VarianteLectura[];
 };
 

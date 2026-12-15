@@ -44,6 +44,34 @@ export class VarianteCodigoResponseDto {
   unidadId!: number | null;
 }
 
+export class VarianteValorResponseDto {
+  atributoId!: number;
+  atributo!: string;
+  valorId!: number;
+  valor!: string;
+  codigoColor!: string | null;
+}
+
+export class UnidadAlternaResponseDto {
+  unidad!: UnidadResponseDto;
+  factor!: number;
+}
+
+export class AtributoDelProductoResponseDto {
+  id!: number;
+  nombre!: string;
+  orden!: number;
+}
+
+export class ComponenteResponseDto {
+  varianteId!: number;
+  productoId!: number;
+  sku!: string;
+  nombre!: string;
+  unidad!: { id: number; codigo: string } | null;
+  cantidad!: number;
+}
+
 export class VarianteResponseDto {
   id!: number;
   sku!: string;
@@ -56,9 +84,14 @@ export class VarianteResponseDto {
   orden!: number;
   activa!: boolean;
   codigos!: VarianteCodigoResponseDto[];
+  valores!: VarianteValorResponseDto[];
 }
 
 export class ProductoDetalleResponseDto extends ProductoResponseDto {
   creadoPor!: NombradoResponseDto | null;
+  etiquetas!: NombradoResponseDto[];
+  unidadesAlternas!: UnidadAlternaResponseDto[];
+  atributos!: AtributoDelProductoResponseDto[];
+  componentes!: ComponenteResponseDto[];
   variantes!: VarianteResponseDto[];
 }

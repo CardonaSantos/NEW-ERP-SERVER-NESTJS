@@ -63,3 +63,39 @@ export class ProductoUnidadNoDisponibleError extends DomainError {
     super('La unidad no existe o está inactiva.');
   }
 }
+
+export class ProductoSoloKitError extends DomainError {
+  readonly codigo = 'PRODUCTO_SOLO_KIT';
+  readonly tipo = 'INVALIDO';
+  constructor() {
+    super('Solo un kit lleva componentes.');
+  }
+}
+
+export class ProductoAtributoEnUsoError extends DomainError {
+  readonly codigo = 'PRODUCTO_ATRIBUTO_EN_USO';
+  readonly tipo = 'CONFLICTO';
+  constructor() {
+    super(
+      'Una variante ya usa uno de los atributos que quieres quitar. Cambia primero los valores de esa variante.',
+    );
+  }
+}
+
+export class ProductoConfiguracionReferenciaInvalidaError extends DomainError {
+  readonly codigo = 'PRODUCTO_CONFIGURACION_REFERENCIA_INVALIDA';
+  readonly tipo = 'INVALIDO';
+  constructor() {
+    super(
+      'Una etiqueta, unidad, atributo, valor o variante indicada no existe.',
+    );
+  }
+}
+
+export class ProductoMatrizDemasiadoGrandeError extends DomainError {
+  readonly codigo = 'PRODUCTO_MATRIZ_DEMASIADO_GRANDE';
+  readonly tipo = 'INVALIDO';
+  constructor(maximo: number) {
+    super(`La matriz genera más de ${maximo} variantes. Reduce los valores.`);
+  }
+}

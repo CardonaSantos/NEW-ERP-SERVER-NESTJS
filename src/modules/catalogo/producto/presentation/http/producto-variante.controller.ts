@@ -7,6 +7,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Put,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 
@@ -21,7 +22,14 @@ import { PERMISOS_CATALOGO } from '../../../catalogo.manifest';
 import { ActualizarVarianteUseCase } from '../../application/use-cases/actualizar-variante.use-case';
 import { CambiarEstadoVarianteUseCase } from '../../application/use-cases/cambiar-estado-variante.use-case';
 import { CrearVarianteUseCase } from '../../application/use-cases/crear-variante.use-case';
+import { GenerarVariantesMatrizUseCase } from '../../application/use-cases/generar-variantes-matriz.use-case';
 import { ObtenerProductoUseCase } from '../../application/use-cases/obtener-producto.use-case';
+import { ReemplazarValoresVarianteUseCase } from '../../application/use-cases/reemplazar-valores-variante.use-case';
+import {
+  GenerarVariantesDto,
+  GenerarVariantesResponseDto,
+  ReemplazarValoresVarianteDto,
+} from '../dto/configuracion-producto.dto';
 import { ProductoDetalleResponseDto } from '../dto/producto-response.dto';
 import { ActualizarVarianteDto, CrearVarianteDto } from '../dto/variante.dto';
 import { ProductoPresenter } from '../presenters/producto.presenter';
@@ -34,6 +42,8 @@ export class ProductoVarianteController {
     private readonly crearVariante: CrearVarianteUseCase,
     private readonly actualizarVariante: ActualizarVarianteUseCase,
     private readonly cambiarEstado: CambiarEstadoVarianteUseCase,
+    private readonly generarMatriz: GenerarVariantesMatrizUseCase,
+    private readonly reemplazarValores: ReemplazarValoresVarianteUseCase,
   ) {}
 
   @Post()
@@ -46,6 +56,48 @@ export class ProductoVarianteController {
     await this.crearVariante.execute({
       ...dto,
       productoId,
+      actor: origenDe(actor),
+    });
+    return ProductoPresenter.detalle(
+      await this.obtenerProducto.execute({ productoId }),
+    );
+  }
+
+  /** Crea una variante por cada combinación nueva (talla × color…). */
+  @Post('matriz')
+  @Requiere(PERMISOS_CATALOGO.PRODUCTO_GESTIONAR)
+  async matriz(
+    @Param('productoId', ParseIntPipe) productoId: number,
+    @Body() dto: GenerarVariantesDto,
+    @Actor() actor: ActorHttp,
+  ): Promise<
+    GenerarVariantesResponseDto & { producto: ProductoDetalleResponseDto }
+  > {
+    const r = await this.generarMatriz.execute({
+      ...dto,
+      productoId,
+      actor: origenDe(actor),
+    });
+    return {
+      ...r,
+      producto: ProductoPresenter.detalle(
+        await this.obtenerProducto.execute({ productoId }),
+      ),
+    };
+  }
+
+  @Put(':varianteId/valores')
+  @Requiere(PERMISOS_CATALOGO.PRODUCTO_GESTIONAR)
+  async valores(
+    @Param('productoId', ParseIntPipe) productoId: number,
+    @Param('varianteId', ParseIntPipe) varianteId: number,
+    @Body() dto: ReemplazarValoresVarianteDto,
+    @Actor() actor: ActorHttp,
+  ): Promise<ProductoDetalleResponseDto> {
+    await this.reemplazarValores.execute({
+      ...dto,
+      productoId,
+      varianteId,
       actor: origenDe(actor),
     });
     return ProductoPresenter.detalle(

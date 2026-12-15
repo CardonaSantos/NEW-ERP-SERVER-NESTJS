@@ -70,6 +70,40 @@ const SELECT = {
 const SELECT_DETALLE = {
   ...SELECT,
   creadoPor: NOMBRADO,
+  etiquetas: {
+    orderBy: { etiqueta: { nombre: 'asc' } },
+    select: { etiqueta: { select: { id: true, nombre: true } } },
+  },
+  unidades: {
+    orderBy: { unidadId: 'asc' },
+    select: {
+      factor: true,
+      unidad: { select: { id: true, codigo: true, nombre: true } },
+    },
+  },
+  atributos: {
+    orderBy: [{ orden: 'asc' }, { atributoId: 'asc' }],
+    select: {
+      orden: true,
+      atributo: { select: { id: true, nombre: true } },
+    },
+  },
+  componentes: {
+    orderBy: { componenteVarianteId: 'asc' },
+    select: {
+      cantidad: true,
+      unidad: { select: { id: true, codigo: true } },
+      componente: {
+        select: {
+          id: true,
+          productoId: true,
+          sku: true,
+          nombre: true,
+          producto: { select: { nombre: true } },
+        },
+      },
+    },
+  },
   variantes: {
     orderBy: [{ esPredeterminada: 'desc' }, { orden: 'asc' }, { id: 'asc' }],
     select: {
@@ -86,6 +120,13 @@ const SELECT_DETALLE = {
       codigos: {
         orderBy: { id: 'asc' },
         select: { codigo: true, tipo: true, unidadId: true },
+      },
+      atributosValores: {
+        orderBy: { atributoId: 'asc' },
+        select: {
+          atributo: { select: { id: true, nombre: true } },
+          valor: { select: { id: true, valor: true, codigoColor: true } },
+        },
       },
     },
   },
@@ -106,7 +147,15 @@ const aResumen = (
 const aDetalle = (
   f: Prisma.ProductoGetPayload<{ select: typeof SELECT_DETALLE }>,
 ): ProductoDetalle => {
-  const { variantes, creadoPor, ...base } = f;
+  const {
+    variantes,
+    creadoPor,
+    etiquetas,
+    unidades,
+    atributos,
+    componentes,
+    ...base
+  } = f;
   const predeterminada = variantes.find((v) => v.esPredeterminada);
   return {
     ...aResumen({
@@ -114,8 +163,31 @@ const aDetalle = (
       variantes: predeterminada ? [{ sku: predeterminada.sku }] : [],
     }),
     creadoPor,
-    variantes: variantes.map((v) => ({
+    etiquetas: etiquetas.map((e) => e.etiqueta),
+    unidadesAlternas: unidades.map((u) => ({
+      unidad: u.unidad,
+      factor: u.factor.toNumber(),
+    })),
+    atributos: atributos.map((a) => ({ ...a.atributo, orden: a.orden })),
+    componentes: componentes.map((c) => ({
+      varianteId: c.componente.id,
+      productoId: c.componente.productoId,
+      sku: c.componente.sku,
+      nombre: c.componente.nombre
+        ? `${c.componente.producto.nombre} — ${c.componente.nombre}`
+        : c.componente.producto.nombre,
+      unidad: c.unidad,
+      cantidad: c.cantidad.toNumber(),
+    })),
+    variantes: variantes.map(({ atributosValores, ...v }) => ({
       ...v,
+      valores: atributosValores.map((x) => ({
+        atributoId: x.atributo.id,
+        atributo: x.atributo.nombre,
+        valorId: x.valor.id,
+        valor: x.valor.valor,
+        codigoColor: x.valor.codigoColor,
+      })),
       largoCm: v.largoCm?.toNumber() ?? null,
       anchoCm: v.anchoCm?.toNumber() ?? null,
       altoCm: v.altoCm?.toNumber() ?? null,

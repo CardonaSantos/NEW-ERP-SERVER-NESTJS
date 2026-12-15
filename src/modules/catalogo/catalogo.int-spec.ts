@@ -11,6 +11,16 @@ import { ProductoPrismaQuery } from './producto/infra/prisma/producto-prisma.que
 import { ClientePrismaQuery } from './cliente/infra/prisma/cliente-prisma.query';
 import { ProveedorPrismaQuery } from './proveedor/infra/prisma/proveedor-prisma.query';
 import { CategoriaPrismaQuery } from './categoria/infra/prisma/categoria-prisma.query';
+import { GenerarVariantesMatrizUseCase } from './producto/application/use-cases/generar-variantes-matriz.use-case';
+import { DuplicarProductoUseCase } from './producto/application/use-cases/duplicar-producto.use-case';
+import { ReemplazarAtributosProductoUseCase } from './producto/application/use-cases/reemplazar-atributos-producto.use-case';
+import { ReemplazarComponentesProductoUseCase } from './producto/application/use-cases/reemplazar-componentes-producto.use-case';
+import { ProductoConfiguracionPrismaRepository } from './producto/infra/prisma/producto-configuracion-prisma.repository';
+import { ProductoPrismaRepository } from './producto/infra/prisma/producto-prisma.repository';
+import {
+  ProductoAtributoEnUsoError,
+  ProductoSoloKitError,
+} from './producto/domain/errors/producto.errors';
 import { CategoriaEntity } from './categoria/domain/entities/categoria.entity';
 import {
   CategoriaNombreDuplicadoError,
@@ -32,6 +42,12 @@ const prisma = new PrismaService();
 const transaccional = new PrismaTransaccional(prisma);
 const variantes = new ProductoVariantePrismaRepository(transaccional);
 const categorias = new CategoriaPrismaRepository(transaccional);
+const productosRepo = new ProductoPrismaRepository(transaccional);
+const configuracion = new ProductoConfiguracionPrismaRepository(transaccional);
+const actor = { usuarioId: 1, ip: null, userAgent: null };
+const auditoria = { registrar: () => Promise.resolve() };
+const unidadDeTrabajo = { ejecutar: <T>(f: () => Promise<T>) => f() };
+const reloj = { ahora: () => AHORA, fechaOperativa: () => '2026-12-15' };
 const consultasCliente = new ClientePrismaQuery(transaccional);
 const consultasProveedor = new ProveedorPrismaQuery(transaccional);
 const consultasCategoria = new CategoriaPrismaQuery(transaccional);
@@ -507,6 +523,181 @@ describe('Catálogo contra Postgres', () => {
         expect(m.totalHijas).toBe(1);
         expect(h.padre?.id).toBe(madre.id);
         expect(h.totalProductos).toBe(0);
+      }));
+  });
+
+  describe('Configuración del producto', () => {
+    async function atributoConValores(nombre: string, valores: string[]) {
+      const a = await db().atributo.create({ data: { nombre } });
+      const vs = [];
+      for (const v of valores) {
+        vs.push(
+          await db().atributoValor.create({
+            data: { atributoId: a.id, valor: v },
+          }),
+        );
+      }
+      return { a, vs };
+    }
+
+    it('la matriz crea una variante por combinación nueva y respeta las existentes', () =>
+      enTransaccion(async () => {
+        const tag = sufijo();
+        const p = await producto({ nombre: `Camisa ${tag}` });
+        await variantes.create(
+          variante(p.id, { sku: `CAM-${tag}`, esPredeterminada: true }),
+        );
+        const talla = await atributoConValores(`Talla ${tag}`, ['S', 'M']);
+        const color = await atributoConValores(`Color ${tag}`, [
+          'Negro',
+          'Azul marino',
+        ]);
+
+        await new ReemplazarAtributosProductoUseCase(
+          productosRepo as never,
+          configuracion,
+          auditoria,
+          unidadDeTrabajo as never,
+          reloj,
+        ).execute({
+          actor,
+          productoId: p.id,
+          atributos: [
+            { atributoId: talla.a.id, orden: 0 },
+            { atributoId: color.a.id, orden: 1 },
+          ],
+        });
+
+        const generar = new GenerarVariantesMatrizUseCase(
+          productosRepo,
+          variantes,
+          configuracion,
+          auditoria,
+          unidadDeTrabajo as never,
+          reloj,
+        );
+        const ejes = [
+          { atributoId: talla.a.id, valorIds: talla.vs.map((v) => v.id) },
+          { atributoId: color.a.id, valorIds: color.vs.map((v) => v.id) },
+        ];
+
+        expect(
+          await generar.execute({ actor, productoId: p.id, ejes }),
+        ).toEqual({ creadas: 4, yaExistian: 0 });
+        expect(
+          await generar.execute({ actor, productoId: p.id, ejes }),
+        ).toEqual({ creadas: 0, yaExistian: 4 });
+
+        const d = (await consultasProducto.findDetail(p.id))!;
+        expect(d.totalVariantes).toBe(5);
+        const m = d.variantes.find((v) => v.nombre === 'M / Azul marino')!;
+        expect(m.sku).toBe(`CAM-${tag}-M-AZULMARINO`);
+        expect(m.valores.map((x) => x.valor)).toEqual(['M', 'Azul marino']);
+        expect(d.atributos.map((x) => x.nombre)).toEqual([
+          `Talla ${tag}`,
+          `Color ${tag}`,
+        ]);
+      }));
+
+    it('no deja quitar un atributo que una variante ya usa', () =>
+      enTransaccion(async () => {
+        const tag = sufijo();
+        const p = await producto();
+        const v = await variantes.create(
+          variante(p.id, { esPredeterminada: true }),
+        );
+        const talla = await atributoConValores(`Talla ${tag}`, ['S']);
+        await configuracion.reemplazarAtributos(p.id, [
+          { atributoId: talla.a.id, orden: 0 },
+        ]);
+        await configuracion.reemplazarValoresVariante(v.id!, [
+          { atributoId: talla.a.id, atributoValorId: talla.vs[0].id },
+        ]);
+
+        const caso = new ReemplazarAtributosProductoUseCase(
+          productosRepo as never,
+          configuracion,
+          auditoria,
+          unidadDeTrabajo as never,
+          reloj,
+        );
+        await expect(
+          caso.execute({ actor, productoId: p.id, atributos: [] }),
+        ).rejects.toBeInstanceOf(ProductoAtributoEnUsoError);
+      }));
+
+    it('solo un kit lleva componentes, y se leen con su nombre', () =>
+      enTransaccion(async () => {
+        const tag = sufijo();
+        const parte = await producto({ nombre: `Parte ${tag}` });
+        const pv = await variantes.create(
+          variante(parte.id, { esPredeterminada: true }),
+        );
+        const kit = await producto({ nombre: `Kit ${tag}`, tipo: 'KIT' });
+        await variantes.create(variante(kit.id, { esPredeterminada: true }));
+
+        const caso = new ReemplazarComponentesProductoUseCase(
+          productosRepo as never,
+          configuracion,
+          auditoria,
+          unidadDeTrabajo as never,
+          reloj,
+        );
+        await caso.execute({
+          actor,
+          productoId: kit.id,
+          componentes: [{ varianteId: pv.id!, unidadId: null, cantidad: 3 }],
+        });
+
+        const d = (await consultasProducto.findDetail(kit.id))!;
+        expect(d.componentes).toMatchObject([
+          { varianteId: pv.id, nombre: `Parte ${tag}`, cantidad: 3 },
+        ]);
+
+        await expect(
+          caso.execute({ actor, productoId: parte.id, componentes: [] }),
+        ).rejects.toBeInstanceOf(ProductoSoloKitError);
+      }));
+
+    it('duplicar copia la ficha y la configuración, sin códigos ni slug', () =>
+      enTransaccion(async () => {
+        const tag = sufijo();
+        const etiqueta = await db().etiqueta.create({
+          data: { nombre: `Oferta ${tag}` },
+        });
+        const p = await producto({
+          nombre: `Original ${tag}`,
+          slug: `original-${tag}`,
+        });
+        await variantes.create(
+          variante(p.id, {
+            esPredeterminada: true,
+            codigos: [{ codigo: `Z${tag}` }],
+          }),
+        );
+        await configuracion.reemplazarEtiquetas(p.id, [etiqueta.id]);
+
+        const usuario = await db().usuario.create({
+          data: { correo: `u${tag}@prueba.test`, nombre: 'Prueba' },
+        });
+        const r = await new DuplicarProductoUseCase(
+          productosRepo,
+          variantes,
+          configuracion,
+          auditoria,
+          unidadDeTrabajo as never,
+          reloj,
+        ).execute({
+          actor: { ...actor, usuarioId: usuario.id },
+          productoId: p.id,
+        });
+
+        const d = (await consultasProducto.findDetail(r.productoId))!;
+        expect(d.nombre).toBe(`Original ${tag} (copia)`);
+        expect(d.slug).toBeNull();
+        expect(d.etiquetas.map((e) => e.nombre)).toEqual([`Oferta ${tag}`]);
+        expect(d.variantes).toHaveLength(1);
+        expect(d.variantes[0].codigos).toEqual([]);
       }));
   });
 });
