@@ -1,5 +1,3 @@
-import { MonedaCuenta } from '../enums/moneda-cuenta.enum';
-import { TipoCuentaBancaria } from '../enums/tipo-cuenta-bancaria.enum';
 import { ProveedorCuentaInvalidoError } from '../errors/proveedor-cuenta.errors';
 import { ProveedorCuentaEntity } from './proveedor-cuenta.entity';
 
