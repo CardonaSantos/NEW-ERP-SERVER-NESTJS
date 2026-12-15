@@ -1,0 +1,979 @@
+/// ======================================================================
+/// NOVA ERP: esquema de base de datos
+///
+/// Una empresa por base de datos. El alcance de seguridad dentro de la BD
+/// es la sucursal: ninguna tabla lleva empresaId como filtro.
+///
+/// La lógica vive en los casos de uso de NestJS con transacciones Prisma.
+/// La BD solo aporta llaves, índices y restricciones (sin procedimientos).
+/// Sin columnas JSON: todo dato es una columna tipada o una tabla hija.
+///
+/// [01] Plataforma: empresa, sucursales, geografía y catálogos fiscales
+/// [02] Plataforma: usuarios, roles y permisos
+/// [03] Plataforma: módulos y planes
+/// [04] Plataforma: sesiones, tokens y dispositivos POS
+/// [05] Plataforma: PIN de supervisor y autorizaciones
+/// [06] Plataforma: bitácora y auditoría
+/// [07] Plataforma: consola del super admin
+/// [08] Plataforma: archivos (imágenes y documentos)
+/// [09] Plataforma: tokens de cuenta (invitación, contraseña, correo)
+/// [10] Plataforma: outbox de eventos
+/// ======================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// ======================================================================
+/// [01] EMPRESA, SUCURSALES Y GEOGRAFÍA
+/// ======================================================================
+
+enum AmbienteFel {
+  PRUEBAS
+  PRODUCCION
+}
+
+enum EstadoLicencia {
+  ACTIVA
+  SUSPENDIDA
+}
+
+/// Una sola fila (id = 1, CHECK en la migración). Datos fiscales del
+/// emisor y límites de la licencia. La edita el super admin, o el admin
+/// con plataforma.empresa.editar (sin tocar licencia ni límites).
+model Empresa {
+  id Int @id @default(1)
+
+  razonSocial     String
+  nombreComercial String
+  /// Sin guiones ni espacios, en mayúsculas (ej. 1234567K).
+  nit             String @unique
+
+  /// Catálogos editables (los siembra la instalación).
+  afiliacionIvaCodigo   String
+  regimenIsrCodigo      String
+  felCertificadorCodigo String?
+  felAmbiente           AmbienteFel @default(PRUEBAS)
+
+  direccionFiscal String?
+  telefono        String?
+  correo          String?
+  logoArchivoId   String? @unique
+
+  // --- Licencia (solo la edita el super admin) ---
+  estadoLicencia   EstadoLicencia @default(ACTIVA)
+  suspendidaEn     DateTime?
+  motivoSuspension String?
+  planId           Int?
+  limiteSucursales Int?
+  limiteUsuarios   Int?
+  limiteDteMes     Int?
+
+  /// Sube con cualquier cambio de roles, permisos, módulos o asignaciones.
+  /// La caché de permisos lo usa en su clave y el access token lo lleva
+  /// como claim `pv`.
+  versionPermisos Int @default(0)
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  plan            Plan?            @relation(fields: [planId], references: [id], onDelete: SetNull)
+  afiliacionIva   AfiliacionIva    @relation(fields: [afiliacionIvaCodigo], references: [codigo], onDelete: Restrict)
+  regimenIsr      RegimenIsr       @relation(fields: [regimenIsrCodigo], references: [codigo], onDelete: Restrict)
+  felCertificador CertificadorFel? @relation(fields: [felCertificadorCodigo], references: [codigo], onDelete: Restrict)
+  logo            Archivo?         @relation("EmpresaLogo", fields: [logoArchivoId], references: [id], onDelete: SetNull)
+}
+
+/// Afiliación al IVA. codigo = el valor que pide el DTE de FEL
+/// (GEN general, PEQ pequeño contribuyente, EXE exento…).
+model AfiliacionIva {
+  codigo String  @id
+  nombre String
+  activa Boolean @default(true)
+
+  empresas Empresa[]
+}
+
+/// Régimen de ISR (UTILIDADES, OPCIONAL_SIMPLIFICADO, NO_APLICA…).
+model RegimenIsr {
+  codigo String  @id
+  nombre String
+  activo Boolean @default(true)
+
+  empresas Empresa[]
+}
+
+/// Certificadores FEL autorizados por la SAT (INFILE, DIGIFACT…). Las
+/// credenciales de cada uno se diseñan con el módulo FEL, no aquí.
+model CertificadorFel {
+  codigo String  @id
+  nombre String
+  nit    String?
+  activo Boolean @default(true)
+
+  empresas Empresa[]
+}
+
+model Departamento {
+  id     Int    @id @default(autoincrement())
+  /// Código INE de dos dígitos (01 Guatemala … 22 Jutiapa).
+  codigo String @unique
+  nombre String @unique
+
+  municipios Municipio[]
+  sucursales Sucursal[]
+}
+
+model Municipio {
+  id             Int     @id @default(autoincrement())
+  departamentoId Int
+  /// Código INE de cuatro dígitos (0101 Guatemala). Opcional: FEL pide
+  /// el nombre; el código se completa cuando se confirme el catálogo.
+  codigo         String? @unique
+  nombre         String
+
+  departamento Departamento @relation(fields: [departamentoId], references: [id], onDelete: Restrict)
+  sucursales   Sucursal[]
+
+  @@unique([departamentoId, nombre])
+}
+
+/// Sucursal = establecimiento ante la SAT. Desactivarla revoca al instante
+/// las sesiones que la tienen activa.
+model Sucursal {
+  id Int @id @default(autoincrement())
+
+  /// Código corto interno, visible en la UI (ej. CENTRAL, XELA-01).
+  codigo String @unique
+  nombre String
+
+  /// Código de establecimiento que asigna la SAT (FEL: CodigoEstablecimiento).
+  codigoEstablecimientoSat Int     @unique
+  /// Nombre comercial del establecimiento en el DTE, si difiere del de la empresa.
+  nombreComercial          String?
+
+  direccion      String
+  departamentoId Int
+  municipioId    Int
+  codigoPostal   String  @default("01001")
+  telefono       String?
+
+  activa        Boolean   @default(true)
+  desactivadaEn DateTime?
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  departamento Departamento @relation(fields: [departamentoId], references: [id], onDelete: Restrict)
+  municipio    Municipio    @relation(fields: [municipioId], references: [id], onDelete: Restrict)
+
+  usuarios           UsuarioSucursal[]
+  sesionesActivas    SesionUsuario[]
+  dispositivosPos    DispositivoPos[]
+  autorizaciones     Autorizacion[]
+  intentosAuth       IntentoAutenticacion[]
+  auditoriaSeguridad AuditoriaSeguridad[]
+  perfilesPorDefecto PerfilUsuario[]
+  eventosOutbox      EventoOutbox[]
+}
+
+/// ======================================================================
+/// [02] USUARIOS, ROLES Y PERMISOS
+/// ======================================================================
+
+model Usuario {
+  id Int @id @default(autoincrement())
+
+  /// En minúsculas y sin espacios (lo normaliza el caso de uso).
+  correo String @unique
+  /// Nombre para mostrar (menú, bitácora). Nombres y apellidos por
+  /// separado van en PerfilUsuario.
+  nombre String
+
+  /// scrypt con parámetros en el propio hash (PasswordService del CRM).
+  /// Null mientras la invitación no se acepta: ese usuario no puede entrar.
+  contrasenaHash          String?
+  contrasenaActualizadaEn DateTime?
+  debeCambiarContrasena   Boolean   @default(false)
+  /// Se fija al aceptar la invitación o al confirmar un cambio de correo.
+  correoVerificadoEn      DateTime?
+
+  /// Código corto para entrar en un equipo POS autorizado (con el PIN).
+  codigoPos String? @unique
+
+  /// PIN de 6 dígitos con scrypt. Lo crea el usuario; el admin solo lo
+  /// restablece (pinHash = null).
+  pinHash           String?
+  pinActualizadoEn  DateTime?
+  /// 5 fallos en 15 min lo bloquean 15 min.
+  pinBloqueadoHasta DateTime?
+
+  /// Segundo factor opcional (TOTP). El secreto va cifrado (AES-GCM) con
+  /// una llave del entorno, nunca en claro.
+  mfaSecretoCifrado String?
+  mfaActivadoEn     DateTime?
+  /// Último paso TOTP aceptado: impide reutilizar el mismo código.
+  mfaUltimoPaso     Int?
+
+  activo        Boolean   @default(true)
+  desactivadoEn DateTime?
+  ultimoLoginEn DateTime?
+
+  /// Borrado lógico: el correo pasa a correoEliminado y queda libre.
+  eliminadoEn     DateTime?
+  correoEliminado String?
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  sucursales            UsuarioSucursal[]      @relation("UsuarioSucursalUsuario")
+  asignacionesHechas    UsuarioSucursal[]      @relation("UsuarioSucursalAsignadoPor")
+  sesiones              SesionUsuario[]
+  intentosAutenticacion IntentoAutenticacion[]
+  autorizacionesPedidas Autorizacion[]         @relation("AutorizacionSolicitante")
+  autorizacionesDadas   Autorizacion[]         @relation("AutorizacionAutorizador")
+  dispositivosPosAlta   DispositivoPos[]       @relation("DispositivoPosRegistradoPor")
+  dispositivosPosBaja   DispositivoPos[]       @relation("DispositivoPosRevocadoPor")
+  auditoriaComoActor    AuditoriaSeguridad[]
+  perfil                PerfilUsuario?
+  codigosRecuperacion   CodigoRecuperacion[]
+  tokensCuenta          TokenCuenta[]          @relation("TokenCuentaUsuario")
+  tokensCuentaEmitidos  TokenCuenta[]          @relation("TokenCuentaCreadoPor")
+  eventosOutbox         EventoOutbox[]         @relation("EventoOutboxUsuario")
+  eventosOutboxActor    EventoOutbox[]         @relation("EventoOutboxActor")
+  archivosSubidos       Archivo[]              @relation("ArchivoSubidoPor")
+
+  @@index([activo])
+}
+
+enum TemaInterfaz {
+  SISTEMA
+  CLARO
+  OSCURO
+}
+
+/// Datos personales y preferencias. Separado de Usuario para que el auth
+/// lea solo lo que necesita y el perfil se edite sin tocar credenciales.
+model PerfilUsuario {
+  usuarioId Int @id
+
+  nombres   String
+  apellidos String?
+  telefono  String?
+  /// Cargo visible en la empresa (Cajero, Encargado de bodega…).
+  puesto    String?
+
+  /// Foto de perfil: el binario va al almacenamiento de objetos; aquí
+  /// solo la referencia al Archivo.
+  avatarArchivoId String? @unique
+
+  // --- Preferencias de la UI ---
+  tema                     TemaInterfaz @default(SISTEMA)
+  /// Sucursal que se abre al entrar (si la tiene asignada y activa).
+  sucursalPredeterminadaId Int?
+  menuColapsado            Boolean      @default(false)
+
+  actualizadoEn DateTime @updatedAt
+
+  usuario                Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  avatar                 Archivo?  @relation("PerfilAvatar", fields: [avatarArchivoId], references: [id], onDelete: SetNull)
+  sucursalPredeterminada Sucursal? @relation(fields: [sucursalPredeterminadaId], references: [id], onDelete: SetNull)
+}
+
+/// Roles editables de la empresa (Cajero, Supervisor, Contador…). Se crean
+/// desde plantillas del código en la instalación o en blanco.
+model Rol {
+  id          Int     @id @default(autoincrement())
+  nombre      String  @unique
+  descripcion String?
+
+  /// Plantilla de la que salió (ej. 'cajero'); solo informativo.
+  plantillaClave String?
+  /// Rol de sistema (Administrador): no se borra ni se queda sin
+  /// permisos de plataforma.
+  esSistema      Boolean @default(false)
+  activo         Boolean @default(true)
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  permisos     RolPermiso[]
+  limites      LimiteRol[]
+  asignaciones UsuarioSucursal[]
+}
+
+/// Catálogo `modulo.recurso.accion`. Lo sincronizan los manifest de los
+/// módulos al arrancar; nadie lo edita a mano.
+model Permiso {
+  id Int @id @default(autoincrement())
+
+  /// 'caja.sesion.cerrar'. Es la que usan @Requiere y CASL.
+  clave       String @unique
+  moduloClave String
+  /// 'caja.sesion' (sujeto CASL).
+  recurso     String
+  /// 'cerrar' (acción CASL).
+  accion      String
+
+  descripcion String
+
+  /// La acción puede exigir PIN de supervisor (candado en la UI).
+  requiereAutorizacion Boolean @default(false)
+  /// true: vale solo en la sucursal activa. false: alcance global
+  /// declarado (ej. plataforma.usuario.gestionar, reportes.consolidado.ver).
+  porSucursal          Boolean @default(true)
+
+  /// El manifest ya no lo declara: deja de valer sin borrar la fila.
+  retiradoEn DateTime?
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  modulo         Modulo         @relation(fields: [moduloClave], references: [clave], onDelete: Restrict)
+  roles          RolPermiso[]
+  autorizaciones Autorizacion[]
+
+  @@unique([recurso, accion])
+  @@index([moduloClave])
+}
+
+model RolPermiso {
+  rolId     Int
+  permisoId Int
+
+  creadoEn DateTime @default(now())
+
+  rol     Rol     @relation(fields: [rolId], references: [id], onDelete: Cascade)
+  permiso Permiso @relation(fields: [permisoId], references: [id], onDelete: Cascade)
+
+  @@id([rolId, permisoId])
+  @@index([permisoId])
+}
+
+/// Rol del usuario en cada sucursal: un rol por sucursal. Sin fila para
+/// una sucursal = no puede elegirla ni operar en ella.
+model UsuarioSucursal {
+  usuarioId  Int
+  sucursalId Int
+  rolId      Int
+
+  asignadoEn    DateTime @default(now())
+  asignadoPorId Int?
+
+  usuario     Usuario  @relation("UsuarioSucursalUsuario", fields: [usuarioId], references: [id], onDelete: Cascade)
+  sucursal    Sucursal @relation(fields: [sucursalId], references: [id], onDelete: Cascade)
+  rol         Rol      @relation(fields: [rolId], references: [id], onDelete: Restrict)
+  asignadoPor Usuario? @relation("UsuarioSucursalAsignadoPor", fields: [asignadoPorId], references: [id], onDelete: SetNull)
+
+  @@id([usuarioId, sucursalId])
+  @@index([sucursalId])
+  @@index([rolId])
+}
+
+/// Umbrales por rol. La clave la declara el manifest del módulo
+/// (ej. 'ventas.descuento.porcentaje_maximo'). Pasar el umbral exige PIN.
+/// Sin fila = sin límite propio: se exige PIN siempre que el permiso
+/// tenga requiereAutorizacion.
+model LimiteRol {
+  id    Int     @id @default(autoincrement())
+  rolId Int
+  clave String
+  valor Decimal @db.Decimal(14, 2)
+
+  actualizadoEn DateTime @updatedAt
+
+  rol Rol @relation(fields: [rolId], references: [id], onDelete: Cascade)
+
+  @@unique([rolId, clave])
+}
+
+/// ======================================================================
+/// [03] MÓDULOS Y PLANES
+/// ======================================================================
+
+/// Catálogo de módulos (lo sincronizan los manifest). La clave es el
+/// prefijo de sus permisos: 'caja', 'ventas', 'plataforma'.
+model Modulo {
+  clave       String  @id
+  nombre      String
+  descripcion String?
+  /// Siempre activo (plataforma): no se puede quitar.
+  esBase      Boolean @default(false)
+  orden       Int     @default(0)
+
+  permisos Permiso[]
+  planes   PlanModulo[]
+  activo   ModuloActivo?
+}
+
+model Plan {
+  id     Int     @id @default(autoincrement())
+  clave  String  @unique
+  nombre String
+  activo Boolean @default(true)
+
+  modulos  PlanModulo[]
+  empresas Empresa[]
+}
+
+model PlanModulo {
+  planId      Int
+  moduloClave String
+
+  plan   Plan   @relation(fields: [planId], references: [id], onDelete: Cascade)
+  modulo Modulo @relation(fields: [moduloClave], references: [clave], onDelete: Cascade)
+
+  @@id([planId, moduloClave])
+}
+
+/// Módulos activos en esta instalación. Lo edita solo el super admin.
+/// Vale si activoDesde <= ahora y (activoHasta es null o ahora < activoHasta).
+/// Quitar un módulo = fijar activoHasta; sus permisos dejan de valer sin
+/// tocar los roles y vuelven si se reactiva.
+model ModuloActivo {
+  moduloClave String    @id
+  activoDesde DateTime
+  activoHasta DateTime?
+
+  actualizadoPorOperadorId Int?
+  actualizadoEn            DateTime @updatedAt
+
+  modulo                 Modulo              @relation(fields: [moduloClave], references: [clave], onDelete: Cascade)
+  actualizadoPorOperador OperadorPlataforma? @relation(fields: [actualizadoPorOperadorId], references: [id], onDelete: SetNull)
+}
+
+/// ======================================================================
+/// [04] SESIONES, TOKENS Y DISPOSITIVOS POS
+/// ======================================================================
+
+enum MetodoAutenticacion {
+  /// Correo y contraseña.
+  CONTRASENA
+  /// Código POS y PIN en un equipo autorizado.
+  PIN
+  /// Segundo factor TOTP.
+  TOTP
+  /// Código de recuperación del segundo factor.
+  CODIGO_RECUPERACION
+}
+
+enum PlataformaSesion {
+  WEB
+  ANDROID
+  POS
+}
+
+/// Una sesión por login (igual que el CRM). Su id viaja en el access token
+/// (`sid`) y el guard la consulta en cada petición: revocarla corta el
+/// acceso aunque el JWT siga vigente. Doble TTL: inactividad y absoluto.
+/// Es la familia de refresh tokens: reutilizar uno ya rotado revoca la
+/// sesión completa.
+model SesionUsuario {
+  id String @id @default(uuid())
+
+  usuarioId Int
+
+  plataforma PlataformaSesion @default(WEB)
+
+  /// Sucursal activa (claim `suc`). Debe tener fila en UsuarioSucursal;
+  /// lo valida el caso de uso al elegirla y el guard en cada petición.
+  sucursalActivaId Int?
+
+  /// Solo en POS: equipo autorizado desde el que se entró.
+  dispositivoPosId Int?
+  /// Android: id estable de la instalación de la app.
+  instalacionId    String?
+
+  /// Métodos usados al entrar (claim `amr`).
+  metodosAutenticacion MetodoAutenticacion[]
+  autenticadaEn        DateTime              @default(now())
+
+  ip        String?
+  userAgent String?
+
+  creadaEn          DateTime @default(now())
+  ultimaActividadEn DateTime @default(now())
+
+  /// Se extiende con cada refresh, nunca más allá de expiraAbsolutaEn.
+  expiraInactividadEn DateTime
+  expiraAbsolutaEn    DateTime
+
+  revocadaEn       DateTime?
+  /// LOGOUT, REVOCADA_POR_USUARIO, REUTILIZACION_REFRESH,
+  /// USUARIO_DESACTIVADO, SUCURSAL_QUITADA, CONTRASENA_CAMBIADA…
+  /// (texto libre: agregar motivos no requiere migración).
+  motivoRevocacion String?
+
+  usuario        Usuario         @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  sucursalActiva Sucursal?       @relation(fields: [sucursalActivaId], references: [id], onDelete: SetNull)
+  dispositivoPos DispositivoPos? @relation(fields: [dispositivoPosId], references: [id], onDelete: SetNull)
+  refreshTokens  RefreshToken[]
+  autorizaciones Autorizacion[]
+
+  @@index([usuarioId, revocadaEn])
+  @@index([sucursalActivaId, revocadaEn])
+  @@index([dispositivoPosId])
+  /// Para la limpieza de sesiones vencidas.
+  @@index([expiraAbsolutaEn])
+}
+
+/// Refresh token opaco de 256 bits. Solo se guarda su hash SHA-256.
+model RefreshToken {
+  id Int @id @default(autoincrement())
+
+  sesionId String
+
+  tokenHash String @unique
+
+  creadoEn DateTime @default(now())
+  expiraEn DateTime
+
+  /// Momento del canje (rotación). Volver a presentarlo es reutilización.
+  usadoEn          DateTime?
+  reemplazadoPorId Int?      @unique
+  revocadoEn       DateTime?
+
+  sesion         SesionUsuario @relation(fields: [sesionId], references: [id], onDelete: Cascade)
+  reemplazadoPor RefreshToken? @relation("RotacionRefresh", fields: [reemplazadoPorId], references: [id], onDelete: SetNull)
+  reemplazaA     RefreshToken? @relation("RotacionRefresh")
+
+  @@index([sesionId])
+}
+
+/// Equipo POS autorizado por el admin. Recibe un token de dispositivo
+/// propio (solo se guarda su hash). Sin ese token no hay login con PIN.
+model DispositivoPos {
+  id         Int    @id @default(autoincrement())
+  sucursalId Int
+  nombre     String
+
+  tokenHash String @unique
+
+  registradoPorId Int?
+  registradoEn    DateTime  @default(now())
+  ultimoUsoEn     DateTime?
+
+  revocadoEn       DateTime?
+  revocadoPorId    Int?
+  motivoRevocacion String?
+
+  sucursal      Sucursal @relation(fields: [sucursalId], references: [id], onDelete: Restrict)
+  registradoPor Usuario? @relation("DispositivoPosRegistradoPor", fields: [registradoPorId], references: [id], onDelete: SetNull)
+  revocadoPor   Usuario? @relation("DispositivoPosRevocadoPor", fields: [revocadoPorId], references: [id], onDelete: SetNull)
+
+  sesiones       SesionUsuario[]
+  autorizaciones Autorizacion[]
+  intentosAuth   IntentoAutenticacion[]
+
+  @@index([sucursalId, revocadoEn])
+}
+
+/// ======================================================================
+/// [05] PIN DE SUPERVISOR Y AUTORIZACIONES
+/// ======================================================================
+
+/// Comprobante de una autorización con PIN que se concedió. Un solo uso,
+/// vence a los 2 min y se consume en la misma transacción de la operación,
+/// solo si cuerpoHash coincide. Los PIN fallidos van a IntentoAutenticacion.
+model Autorizacion {
+  id String @id @default(uuid())
+
+  sucursalId       Int
+  solicitanteId    Int
+  autorizadorId    Int
+  permisoId        Int
+  /// Sesión del cajero que pidió (el comprobante solo vale en ella).
+  sesionId         String
+  dispositivoPosId Int?
+
+  /// Qué se autoriza: tipo ('ventas.venta'), id del registro si existe,
+  /// monto y el texto que vio el supervisor.
+  operacionTipo String
+  operacionId   String?
+  monto         Decimal? @db.Decimal(14, 2)
+  resumen       String
+  /// SHA-256 del cuerpo canónico de la operación.
+  cuerpoHash    String
+
+  /// Hash SHA-256 del comprobante opaco (cabecera X-Autorizacion).
+  comprobanteHash String @unique
+
+  creadaEn    DateTime  @default(now())
+  expiraEn    DateTime
+  consumidaEn DateTime?
+
+  ip String?
+
+  sucursal       Sucursal        @relation(fields: [sucursalId], references: [id], onDelete: Restrict)
+  solicitante    Usuario         @relation("AutorizacionSolicitante", fields: [solicitanteId], references: [id], onDelete: Restrict)
+  autorizador    Usuario         @relation("AutorizacionAutorizador", fields: [autorizadorId], references: [id], onDelete: Restrict)
+  permiso        Permiso         @relation(fields: [permisoId], references: [id], onDelete: Restrict)
+  sesion         SesionUsuario   @relation(fields: [sesionId], references: [id], onDelete: Cascade)
+  dispositivoPos DispositivoPos? @relation(fields: [dispositivoPosId], references: [id], onDelete: SetNull)
+
+  @@index([sucursalId, creadaEn])
+  @@index([autorizadorId, creadaEn])
+  @@index([solicitanteId, creadaEn])
+  @@index([operacionTipo, operacionId])
+}
+
+/// ======================================================================
+/// [06] BITÁCORA Y AUDITORÍA
+/// ======================================================================
+
+enum TipoIntentoAutenticacion {
+  LOGIN
+  LOGIN_POS
+  REFRESH
+  REAUTENTICACION
+  PIN
+  MFA
+  CONSOLA_LOGIN
+  CONSOLA_MFA
+}
+
+/// Bitácora de intentos de autenticación. Nunca guarda correos ni PIN en
+/// claro: el correo intentado va como hash SHA-256.
+model IntentoAutenticacion {
+  id Int @id @default(autoincrement())
+
+  tipo    TipoIntentoAutenticacion
+  exitoso Boolean
+  /// CREDENCIALES_INVALIDAS, USUARIO_INACTIVO, PIN_BLOQUEADO,
+  /// REFRESH_REUTILIZADO, DISPOSITIVO_NO_AUTORIZADO…
+  motivo  String?
+
+  /// En PIN: el supervisor cuyo PIN se probó.
+  usuarioId        Int?
+  operadorId       Int?
+  correoHash       String?
+  sucursalId       Int?
+  dispositivoPosId Int?
+
+  ip        String?
+  userAgent String?
+
+  creadoEn DateTime @default(now())
+
+  usuario        Usuario?            @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+  operador       OperadorPlataforma? @relation(fields: [operadorId], references: [id], onDelete: SetNull)
+  sucursal       Sucursal?           @relation(fields: [sucursalId], references: [id], onDelete: SetNull)
+  dispositivoPos DispositivoPos?     @relation(fields: [dispositivoPosId], references: [id], onDelete: SetNull)
+
+  /// Bloqueo del PIN (5 fallos en 15 min) y bloqueo de login por cuenta.
+  @@index([usuarioId, tipo, creadoEn])
+  @@index([operadorId, creadoEn])
+  @@index([ip, creadoEn])
+  @@index([sucursalId, creadoEn])
+  /// Para la limpieza periódica.
+  @@index([creadoEn])
+}
+
+/// Cambios de seguridad: roles, permisos, límites, usuarios, asignaciones,
+/// sucursales, dispositivos, módulos y empresa. Solo inserción: el
+/// repositorio no expone update ni delete.
+model AuditoriaSeguridad {
+  id BigInt @id @default(autoincrement())
+
+  /// Quién: un usuario de la empresa o un operador de la consola.
+  actorUsuarioId  Int?
+  actorOperadorId Int?
+
+  /// ROL_CREADO, ROL_PERMISOS_CAMBIADOS, USUARIO_DESACTIVADO,
+  /// USUARIO_SUCURSALES_CAMBIADAS, MODULO_ACTIVADO, PIN_RESTABLECIDO…
+  accion    String
+  /// Rol, Usuario, Sucursal, ModuloActivo, Empresa, DispositivoPos…
+  entidad   String
+  entidadId String
+
+  sucursalId Int?
+
+  ip        String?
+  userAgent String?
+
+  creadoEn DateTime @default(now())
+
+  actorUsuario  Usuario?            @relation(fields: [actorUsuarioId], references: [id], onDelete: SetNull)
+  actorOperador OperadorPlataforma? @relation(fields: [actorOperadorId], references: [id], onDelete: SetNull)
+  sucursal      Sucursal?           @relation(fields: [sucursalId], references: [id], onDelete: SetNull)
+  cambios       AuditoriaCambio[]
+
+  @@index([creadoEn])
+  @@index([entidad, entidadId])
+  @@index([actorUsuarioId, creadoEn])
+  @@index([sucursalId, creadoEn])
+}
+
+/// Un campo que cambió en un evento de auditoría: antes y después como
+/// texto ya formateado para la bitácora (ej. campo 'rolId', '3', '5';
+/// campo 'permisos', 'caja.sesion.cerrar', null al quitar uno). Nunca
+/// guarda hashes, PIN ni contraseñas: esos cambios se registran solo con
+/// la acción (CONTRASENA_CAMBIADA, PIN_RESTABLECIDO). Solo inserción.
+model AuditoriaCambio {
+  id BigInt @id @default(autoincrement())
+
+  auditoriaId   BigInt
+  campo         String
+  valorAnterior String?
+  valorNuevo    String?
+
+  auditoria AuditoriaSeguridad @relation(fields: [auditoriaId], references: [id], onDelete: Restrict)
+
+  @@index([auditoriaId])
+}
+
+/// ======================================================================
+/// [07] CONSOLA DEL SUPER ADMIN
+/// ======================================================================
+
+/// Super admins (tú y tu equipo). Tabla y login separados de Usuario,
+/// TOTP obligatorio. Nunca comparten sesión con los usuarios del cliente.
+model OperadorPlataforma {
+  id     Int    @id @default(autoincrement())
+  correo String @unique
+  nombre String
+
+  contrasenaHash String
+
+  /// Secreto TOTP cifrado (AES-GCM). Obligatorio para entrar a la consola;
+  /// mientras mfaActivadoEn sea null, el operador solo puede enrolarlo.
+  mfaSecretoCifrado String?
+  mfaActivadoEn     DateTime?
+  mfaUltimoPaso     Int?
+
+  activo        Boolean   @default(true)
+  ultimoLoginEn DateTime?
+
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  sesiones            SesionOperador[]
+  intentosAuth        IntentoAutenticacion[]
+  auditoria           AuditoriaSeguridad[]
+  modulosEditados     ModuloActivo[]
+  codigosRecuperacion CodigoRecuperacion[]
+}
+
+/// Sesión de consola. Nace pendiente de MFA (mfaVerificadaEn = null): así
+/// solo sirve para /consola/auth/mfa. Sin refresh: corta y absoluta.
+model SesionOperador {
+  id String @id @default(uuid())
+
+  operadorId Int
+
+  mfaVerificadaEn DateTime?
+
+  ip        String?
+  userAgent String?
+
+  creadaEn            DateTime @default(now())
+  ultimaActividadEn   DateTime @default(now())
+  expiraInactividadEn DateTime
+  expiraAbsolutaEn    DateTime
+
+  revocadaEn       DateTime?
+  motivoRevocacion String?
+
+  operador OperadorPlataforma @relation(fields: [operadorId], references: [id], onDelete: Cascade)
+
+  @@index([operadorId, revocadaEn])
+  @@index([expiraAbsolutaEn])
+}
+
+/// Códigos de recuperación del segundo factor (10 al enrolar, un uso cada
+/// uno). Solo se guarda su hash. Dueño: un usuario o un operador.
+model CodigoRecuperacion {
+  id Int @id @default(autoincrement())
+
+  usuarioId  Int?
+  operadorId Int?
+
+  codigoHash String    @unique
+  creadoEn   DateTime  @default(now())
+  usadoEn    DateTime?
+
+  usuario  Usuario?            @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  operador OperadorPlataforma? @relation(fields: [operadorId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
+  @@index([operadorId])
+}
+
+/// ======================================================================
+/// [08] ARCHIVOS (IMÁGENES Y DOCUMENTOS)
+/// ======================================================================
+
+/// Metadatos de un archivo en el almacenamiento de objetos (S3 / Spaces).
+/// El binario nunca va en la BD. Lo usan el avatar y el logo y, después,
+/// los módulos (fotos de producto, adjuntos…).
+model Archivo {
+  id String @id @default(uuid())
+
+  /// Ruta dentro del bucket (ej. usuarios/12/avatar/<uuid>.webp).
+  clave          String @unique
+  bucket         String
+  nombreOriginal String
+  mimeType       String
+  tamanoBytes    Int
+  /// SHA-256 del contenido: detecta duplicados y alteraciones.
+  sha256         String
+
+  /// Solo imágenes.
+  ancho Int?
+  alto  Int?
+
+  subidoPorId Int?
+  creadoEn    DateTime  @default(now())
+  /// Borrado lógico; un proceso de fondo borra el objeto del bucket.
+  eliminadoEn DateTime?
+
+  subidoPor    Usuario?          @relation("ArchivoSubidoPor", fields: [subidoPorId], references: [id], onDelete: SetNull)
+  empresaLogo  Empresa?          @relation("EmpresaLogo")
+  perfilAvatar PerfilUsuario?    @relation("PerfilAvatar")
+  variantes    ArchivoVariante[]
+
+  @@index([sha256])
+  @@index([subidoPorId, creadoEn])
+}
+
+/// Miniatura generada de una imagen (ej. 64 y 256 px de ancho para el
+/// avatar). Se borra con su archivo.
+model ArchivoVariante {
+  id Int @id @default(autoincrement())
+
+  archivoId   String
+  /// Ancho en px; identifica la variante dentro del archivo.
+  ancho       Int
+  alto        Int
+  clave       String @unique
+  mimeType    String
+  tamanoBytes Int
+
+  creadoEn DateTime @default(now())
+
+  archivo Archivo @relation(fields: [archivoId], references: [id], onDelete: Cascade)
+
+  @@unique([archivoId, ancho])
+}
+
+/// ======================================================================
+/// [09] TOKENS DE CUENTA
+/// ======================================================================
+
+enum TipoTokenCuenta {
+  /// El admin da de alta al usuario; él fija su contraseña con el enlace.
+  INVITACION
+  RESTABLECER_CONTRASENA
+  /// Confirmar un correo nuevo antes de cambiarlo.
+  CAMBIAR_CORREO
+}
+
+/// Enlaces de un solo uso que llegan por correo. Solo se guarda el hash
+/// SHA-256 del token. Emitir uno nuevo del mismo tipo revoca los
+/// anteriores sin usar (lo hace el caso de uso).
+/// Vigencias sugeridas: invitación 72 h, restablecer 30 min, correo 24 h.
+model TokenCuenta {
+  id Int @id @default(autoincrement())
+
+  tipo      TipoTokenCuenta
+  usuarioId Int
+
+  tokenHash String @unique
+
+  /// Solo CAMBIAR_CORREO: el correo que se confirmará.
+  correoDestino String?
+
+  /// Quién lo emitió (el admin en INVITACION; null si lo pidió el usuario).
+  creadoPorId Int?
+  ip          String?
+
+  creadoEn   DateTime  @default(now())
+  expiraEn   DateTime
+  usadoEn    DateTime?
+  revocadoEn DateTime?
+
+  usuario   Usuario  @relation("TokenCuentaUsuario", fields: [usuarioId], references: [id], onDelete: Cascade)
+  creadoPor Usuario? @relation("TokenCuentaCreadoPor", fields: [creadoPorId], references: [id], onDelete: SetNull)
+
+  @@index([usuarioId, tipo, usadoEn])
+  /// Para la limpieza periódica.
+  @@index([expiraEn])
+}
+
+/// ======================================================================
+/// [10] OUTBOX DE EVENTOS
+/// ======================================================================
+
+/// Un valor por efecto. Cada módulo de negocio agrega los suyos (migración
+/// aditiva) junto con las columnas tipadas que necesite.
+enum TipoEventoOutbox {
+  /// Enviar el correo de invitación (genera el TokenCuenta al entregar).
+  USUARIO_INVITADO
+  /// Enviar el enlace para restablecer la contraseña.
+  RESTABLECER_CONTRASENA_SOLICITADO
+  /// Enviar la confirmación al correo nuevo (correoDestino).
+  CAMBIO_CORREO_SOLICITADO
+  /// Avisar al admin que el PIN de un supervisor se bloqueó.
+  PIN_BLOQUEADO
+  /// Emitir permisos-actualizados por socket a la sala usuario:{id}.
+  PERMISOS_ACTUALIZADOS
+  /// Cerrar los sockets de una sesión revocada en todas las instancias.
+  SESION_REVOCADA
+}
+
+enum EstadoEventoOutbox {
+  PENDIENTE
+  PROCESANDO
+  PROCESADO
+  FALLIDO
+}
+
+/// Efectos fuera de la BD (correos de invitación y de restablecimiento,
+/// avisos de PIN bloqueado, permisos-actualizados por socket…). Se
+/// inserta en la misma transacción del caso de uso y un proceso de fondo
+/// lo entrega con reintentos. Así ningún correo sale de una operación que
+/// después se revirtió, ni se pierde si el proveedor falla.
+model EventoOutbox {
+  id BigInt @id @default(autoincrement())
+
+  tipo TipoEventoOutbox
+
+  // --- Datos del efecto: columnas tipadas, solo las que el tipo usa ---
+  // Nunca tokens ni contraseñas: el token de un enlace lo genera el
+  // proceso al entregar el correo, y en la BD solo queda su hash.
+  /// A quién afecta (invitado, quien pidió restablecer, supervisor
+  /// bloqueado, usuario cuyos permisos cambiaron).
+  usuarioId      Int?
+  /// Quién lo provocó (el admin que invitó), si aplica.
+  actorUsuarioId Int?
+  /// Solo CAMBIO_CORREO_SOLICITADO.
+  correoDestino  String?
+  /// Solo SESION_REVOCADA.
+  sesionId       String?
+
+  estado           EstadoEventoOutbox @default(PENDIENTE)
+  intentos         Int                @default(0)
+  proximoIntentoEn DateTime           @default(now())
+  ultimoError      String?
+
+  /// Evita encolar dos veces el mismo efecto.
+  claveIdempotencia String? @unique
+
+  sucursalId Int?
+
+  creadoEn    DateTime  @default(now())
+  procesadoEn DateTime?
+
+  usuario      Usuario?  @relation("EventoOutboxUsuario", fields: [usuarioId], references: [id], onDelete: Cascade)
+  actorUsuario Usuario?  @relation("EventoOutboxActor", fields: [actorUsuarioId], references: [id], onDelete: SetNull)
+  sucursal     Sucursal? @relation(fields: [sucursalId], references: [id], onDelete: SetNull)
+
+  /// El proceso de fondo toma lotes con FOR UPDATE SKIP LOCKED.
+  @@index([estado, proximoIntentoEn])
+  @@index([creadoEn])
+}
