@@ -6,11 +6,17 @@ import {
   crearResultadoPaginado,
   ResultadoPaginado,
 } from 'src/common/hexagonal/paginacion';
+import {
+  contiene,
+  LIMITE_OPCIONES,
+  terminosDeBusqueda,
+} from 'src/common/hexagonal/busqueda';
 import { PrismaTransaccional } from 'src/common/transaccion/prisma-transaccional.service';
 
 import {
   MarcaDetalle,
   MarcaFiltros,
+  MarcaOpcion,
 } from '../../application/queries/marca.read-model';
 import { MarcaQueryPort } from '../../application/queries/marca-query.port';
 import { OrdenMarca } from '../../domain/enums/orden-marca.enum';
@@ -60,6 +66,20 @@ export class MarcaPrismaQuery implements MarcaQueryPort {
     });
 
     return crearResultadoPaginado(filas.map(aDetalle), total, filtros);
+  }
+
+  findOpciones(search: string | null): Promise<MarcaOpcion[]> {
+    return this.transaccional.cliente.marca.findMany({
+      where: {
+        activa: true,
+        AND: terminosDeBusqueda(search).map((t) => ({
+          OR: [{ nombre: contiene(t) }],
+        })),
+      },
+      orderBy: [{ nombre: 'asc' }, { id: 'asc' }],
+      take: LIMITE_OPCIONES,
+      select: { id: true, nombre: true },
+    });
   }
 
   async findDetail(id: number): Promise<MarcaDetalle | null> {

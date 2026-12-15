@@ -17,3 +17,9 @@ export type GrupoClienteDetalle = {
   creadoEn: Date;
   actualizadoEn: Date;
 };
+
+/** Un elemento de un select. */
+export type GrupoClienteOpcion = {
+  id: number;
+  nombre: string;
+};

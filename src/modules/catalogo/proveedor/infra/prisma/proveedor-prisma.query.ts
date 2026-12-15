@@ -10,11 +10,18 @@ import {
   crearResultadoPaginado,
   ResultadoPaginado,
 } from 'src/common/hexagonal/paginacion';
+import {
+  contiene,
+  idExacto,
+  LIMITE_OPCIONES,
+  terminosDeBusqueda,
+} from 'src/common/hexagonal/busqueda';
 import { PrismaTransaccional } from 'src/common/transaccion/prisma-transaccional.service';
 
 import {
   ProveedorDetalle,
   ProveedorFiltros,
+  ProveedorOpcion,
   ProveedorResumen,
 } from '../../application/queries/proveedor.read-model';
 import { ProveedorQueryPort } from '../../application/queries/proveedor-query.port';
@@ -48,6 +55,13 @@ const SELECT = {
   creadoPorId: true,
   creadoEn: true,
   actualizadoEn: true,
+  afiliacionIva: { select: { codigo: true, nombre: true } },
+  regimenIsr: { select: { codigo: true, nombre: true } },
+  contactos: {
+    where: { esPrincipal: true },
+    take: 1,
+    select: { nombre: true, telefono: true, correo: true },
+  },
 } satisfies Prisma.ProveedorSelect;
 
 const TIPOCUENTA_DOMINIO: Record<TipoCuentaBancariaPrisma, TipoCuentaBancaria> =
@@ -63,6 +77,7 @@ const MONEDA_DOMINIO: Record<MonedaCuentaPrisma, MonedaCuenta> = {
 
 const SELECT_DETALLE = {
   ...SELECT,
+  creadoPor: { select: { id: true, nombre: true } },
   contactos: {
     orderBy: { id: 'asc' },
     select: {
@@ -91,16 +106,30 @@ const SELECT_DETALLE = {
 
 const aResumen = (
   f: Prisma.ProveedorGetPayload<{ select: typeof SELECT }>,
-): ProveedorResumen => ({
-  ...f,
-});
+): ProveedorResumen => {
+  const { contactos, ...base } = f;
+  return { ...base, contactoPrincipal: contactos[0] ?? null };
+};
 
 const aDetalle = (
   f: Prisma.ProveedorGetPayload<{ select: typeof SELECT_DETALLE }>,
 ): ProveedorDetalle => {
-  const { contactos, cuentas, ...base } = f;
+  const { contactos, cuentas, creadoPor, ...base } = f;
+  const principal = contactos.find((c) => c.esPrincipal);
   return {
-    ...aResumen(base),
+    ...aResumen({
+      ...base,
+      contactos: principal
+        ? [
+            {
+              nombre: principal.nombre,
+              telefono: principal.telefono,
+              correo: principal.correo,
+            },
+          ]
+        : [],
+    }),
+    creadoPor,
     contactos,
     cuentas: cuentas.map((c) => ({
       ...c,
@@ -135,6 +164,25 @@ export class ProveedorPrismaQuery implements ProveedorQueryPort {
     return crearResultadoPaginado(filas.map(aResumen), total, filtros);
   }
 
+  findOpciones(search: string | null): Promise<ProveedorOpcion[]> {
+    return this.transaccional.cliente.proveedor
+      .findMany({
+        where: { activo: true, AND: this.porTerminos(search) },
+        orderBy: [{ razonSocial: 'asc' }, { id: 'asc' }],
+        take: LIMITE_OPCIONES,
+        select: {
+          id: true,
+          razonSocial: true,
+          nombreComercial: true,
+          nit: true,
+          esExtranjero: true,
+        },
+      })
+      .then((filas) =>
+        filas.map(({ razonSocial, ...f }) => ({ ...f, nombre: razonSocial })),
+      );
+  }
+
   async findDetail(id: number): Promise<ProveedorDetalle | null> {
     const fila = await this.transaccional.cliente.proveedor.findUnique({
       where: { id },
@@ -149,18 +197,27 @@ export class ProveedorPrismaQuery implements ProveedorQueryPort {
     });
   }
 
+  /** Cada palabra buscada debe aparecer en la razón social, el nombre comercial, el NIT o la identificación externa. */
+  private porTerminos(search: string | null): Prisma.ProveedorWhereInput[] {
+    return terminosDeBusqueda(search).map((t) => ({
+      OR: [
+        { razonSocial: contiene(t) },
+        { nombreComercial: contiene(t) },
+        { nit: contiene(t) },
+        { idTributarioExterno: contiene(t) },
+        ...idExacto(t),
+      ],
+    }));
+  }
+
   private construirWhere(f: ProveedorFiltros): Prisma.ProveedorWhereInput {
     return {
       ...(f.activo !== null ? { activo: f.activo } : {}),
-      ...(f.search
-        ? {
-            OR: [
-              { razonSocial: { contains: f.search, mode: 'insensitive' } },
-              { nombreComercial: { contains: f.search, mode: 'insensitive' } },
-              { nit: { contains: f.search, mode: 'insensitive' } },
-            ],
-          }
+      ...(f.esExtranjero !== null ? { esExtranjero: f.esExtranjero } : {}),
+      ...(f.afiliacionIvaCodigo !== null
+        ? { afiliacionIvaCodigo: f.afiliacionIvaCodigo }
         : {}),
+      AND: this.porTerminos(f.search),
     };
   }
 }

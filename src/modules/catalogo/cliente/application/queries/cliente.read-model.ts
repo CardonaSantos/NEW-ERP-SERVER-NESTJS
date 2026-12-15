@@ -7,8 +7,19 @@ import { OrdenCliente } from '../../domain/enums/orden-cliente.enum';
 export type ClienteFiltros = Paginacion & {
   search: string | null;
   activo: boolean | null;
+  grupoClienteId: number | null;
+  tipoPersona: TipoPersona | null;
+  esAgenteRetenedor: boolean | null;
   sortBy: OrdenCliente;
   sortDir: DireccionOrden;
+};
+
+export type NombradoLectura = { id: number; nombre: string };
+
+export type ContactoPrincipalLectura = {
+  nombre: string;
+  telefono: string | null;
+  correo: string | null;
 };
 
 export type ClienteResumen = {
@@ -19,6 +30,10 @@ export type ClienteResumen = {
   correo: string | null;
   telefono: string | null;
   grupoClienteId: number | null;
+  grupo: NombradoLectura | null;
+  /** El documento con que se factura; sin él, consumidor final. */
+  documentoFiscal: { tipo: TipoDocumentoCliente; numero: string } | null;
+  contactoPrincipal: ContactoPrincipalLectura | null;
   esAgenteRetenedor: boolean;
   notas: string | null;
   activo: boolean;
@@ -49,7 +64,9 @@ export type ClienteDireccionLectura = {
   alias: string | null;
   direccion: string;
   departamentoId: number | null;
+  departamento: NombradoLectura | null;
   municipioId: number | null;
+  municipio: NombradoLectura | null;
   referencia: string | null;
   latitud: string | null;
   longitud: string | null;
@@ -57,7 +74,17 @@ export type ClienteDireccionLectura = {
 };
 
 export type ClienteDetalle = ClienteResumen & {
+  creadoPor: NombradoLectura | null;
   documentos: ClienteDocumentoLectura[];
   contactos: ClienteContactoLectura[];
   direcciones: ClienteDireccionLectura[];
+};
+
+/** Un cliente en un select. */
+export type ClienteOpcion = {
+  id: number;
+  nombre: string;
+  nombreComercial: string | null;
+  documentoFiscal: string | null;
+  telefono: string | null;
 };

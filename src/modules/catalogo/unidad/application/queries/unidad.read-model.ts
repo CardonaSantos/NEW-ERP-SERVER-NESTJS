@@ -17,3 +17,10 @@ export type UnidadDetalle = {
   creadoEn: Date;
   actualizadoEn: Date;
 };
+
+/** Un elemento de un select. */
+export type UnidadOpcion = {
+  id: number;
+  codigo: string;
+  nombre: string;
+};

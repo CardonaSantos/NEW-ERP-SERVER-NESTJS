@@ -9,6 +9,7 @@ import { CambiarEstadoGrupoClienteUseCase } from './application/use-cases/cambia
 import { ComprobarGrupoClienteDisponiblesUseCase } from './application/use-cases/comprobar-grupos-cliente-disponibles.use-case';
 import { CrearGrupoClienteUseCase } from './application/use-cases/crear-grupo-cliente.use-case';
 import { ListarGrupoClienteUseCase } from './application/use-cases/listar-grupos-cliente.use-case';
+import { ListarOpcionesGrupoClienteUseCase } from './application/use-cases/listar-opciones-grupo-cliente.use-case';
 import { ObtenerGrupoClienteUseCase } from './application/use-cases/obtener-grupo-cliente.use-case';
 import { GRUPO_CLIENTE_REPOSITORY } from './domain/ports/grupo-cliente-repository.port';
 import { GrupoClientePrismaQuery } from './infra/prisma/grupo-cliente-prisma.query';
@@ -23,6 +24,7 @@ import { GRUPO_CLIENTE } from './public/grupo-cliente.facade.port';
     // Casos de uso
     ListarGrupoClienteUseCase,
     ObtenerGrupoClienteUseCase,
+    ListarOpcionesGrupoClienteUseCase,
     CrearGrupoClienteUseCase,
     ActualizarGrupoClienteUseCase,
     ComprobarGrupoClienteDisponiblesUseCase,

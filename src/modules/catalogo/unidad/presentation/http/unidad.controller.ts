@@ -23,11 +23,13 @@ import {
   RespuestaPaginada,
 } from 'src/common/hexagonal/paginacion';
 
+import { OpcionesQueryDto } from '../../../opciones-query.dto';
 import { PERMISOS_CATALOGO } from '../../../catalogo.manifest';
 import { ActualizarUnidadUseCase } from '../../application/use-cases/actualizar-unidad.use-case';
 import { CambiarEstadoUnidadUseCase } from '../../application/use-cases/cambiar-estado-unidad.use-case';
 import { CrearUnidadUseCase } from '../../application/use-cases/crear-unidad.use-case';
 import { ListarUnidadUseCase } from '../../application/use-cases/listar-unidades.use-case';
+import { ListarOpcionesUnidadUseCase } from '../../application/use-cases/listar-opciones-unidad.use-case';
 import { ObtenerUnidadUseCase } from '../../application/use-cases/obtener-unidad.use-case';
 import { ActualizarUnidadDto } from '../dto/actualizar-unidad.dto';
 import { CrearUnidadDto } from '../dto/crear-unidad.dto';
@@ -44,6 +46,7 @@ export class UnidadController {
     private readonly crearUnidad: CrearUnidadUseCase,
     private readonly actualizarUnidad: ActualizarUnidadUseCase,
     private readonly cambiarEstado: CambiarEstadoUnidadUseCase,
+    private readonly opciones: ListarOpcionesUnidadUseCase,
   ) {}
 
   @Get()
@@ -55,6 +58,13 @@ export class UnidadController {
       await this.listarUnidad.execute(query),
       UnidadPresenter.detalle,
     );
+  }
+
+  /** Activos para un select. */
+  @Get('opciones')
+  @Requiere(PERMISOS_CATALOGO.PRODUCTO_VER)
+  listarOpciones(@Query() query: OpcionesQueryDto) {
+    return this.opciones.execute(query);
   }
 
   @Get(':unidadId')

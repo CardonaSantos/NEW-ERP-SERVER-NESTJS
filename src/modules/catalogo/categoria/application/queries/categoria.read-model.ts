@@ -16,6 +16,9 @@ export type CategoriaFiltros = Paginacion & {
 export type CategoriaDetalle = {
   id: number;
   padreId: number | null;
+  padre: { id: number; nombre: string } | null;
+  totalHijas: number;
+  totalProductos: number;
   nombre: string;
   slug: string;
   descripcion: string | null;
@@ -36,5 +39,14 @@ export type CategoriaNodo = {
 
 /** Una categoría con la llave de su padre, para armar el árbol. */
 export type CategoriaPlana = Omit<CategoriaNodo, 'hijas'> & {
+  padreId: number | null;
+};
+
+/** Un elemento de un select, con la ruta completa para distinguir homónimas. */
+export type CategoriaOpcion = {
+  id: number;
+  nombre: string;
+  /** "Herramientas › Manuales". */
+  ruta: string;
   padreId: number | null;
 };

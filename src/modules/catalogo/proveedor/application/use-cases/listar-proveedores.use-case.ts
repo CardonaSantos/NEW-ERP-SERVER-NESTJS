@@ -18,6 +18,8 @@ export type ListarProveedorInput = {
   limit?: number;
   search?: string;
   activo?: boolean;
+  esExtranjero?: boolean;
+  afiliacionIvaCodigo?: string;
   sortBy?: OrdenProveedor;
   sortDir?: DireccionOrden;
 };
@@ -35,6 +37,8 @@ export class ListarProveedorUseCase {
       ...normalizarPaginacion(input),
       search: input.search ?? null,
       activo: input.activo ?? null,
+      esExtranjero: input.esExtranjero ?? null,
+      afiliacionIvaCodigo: input.afiliacionIvaCodigo ?? null,
       sortBy: input.sortBy ?? OrdenProveedor.RAZON_SOCIAL,
       sortDir: input.sortDir ?? 'asc',
     });

@@ -24,11 +24,13 @@ import {
   RespuestaPaginada,
 } from 'src/common/hexagonal/paginacion';
 
+import { OpcionesQueryDto } from '../../../opciones-query.dto';
 import { PERMISOS_CATALOGO } from '../../../catalogo.manifest';
 import { ActualizarEtiquetaUseCase } from '../../application/use-cases/actualizar-etiqueta.use-case';
 import { CrearEtiquetaUseCase } from '../../application/use-cases/crear-etiqueta.use-case';
 import { EliminarEtiquetaUseCase } from '../../application/use-cases/eliminar-etiqueta.use-case';
 import { ListarEtiquetaUseCase } from '../../application/use-cases/listar-etiquetas.use-case';
+import { ListarOpcionesEtiquetaUseCase } from '../../application/use-cases/listar-opciones-etiqueta.use-case';
 import { ObtenerEtiquetaUseCase } from '../../application/use-cases/obtener-etiqueta.use-case';
 import { ActualizarEtiquetaDto } from '../dto/actualizar-etiqueta.dto';
 import { CrearEtiquetaDto } from '../dto/crear-etiqueta.dto';
@@ -45,6 +47,7 @@ export class EtiquetaController {
     private readonly crearEtiqueta: CrearEtiquetaUseCase,
     private readonly actualizarEtiqueta: ActualizarEtiquetaUseCase,
     private readonly eliminarEtiqueta: EliminarEtiquetaUseCase,
+    private readonly opciones: ListarOpcionesEtiquetaUseCase,
   ) {}
 
   @Get()
@@ -56,6 +59,13 @@ export class EtiquetaController {
       await this.listarEtiqueta.execute(query),
       EtiquetaPresenter.detalle,
     );
+  }
+
+  /** Activos para un select. */
+  @Get('opciones')
+  @Requiere(PERMISOS_CATALOGO.PRODUCTO_VER)
+  listarOpciones(@Query() query: OpcionesQueryDto) {
+    return this.opciones.execute(query);
   }
 
   @Get(':etiquetaId')

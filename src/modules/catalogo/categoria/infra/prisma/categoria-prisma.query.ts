@@ -6,6 +6,11 @@ import {
   crearResultadoPaginado,
   ResultadoPaginado,
 } from 'src/common/hexagonal/paginacion';
+import {
+  contiene,
+  idExacto,
+  terminosDeBusqueda,
+} from 'src/common/hexagonal/busqueda';
 import { PrismaTransaccional } from 'src/common/transaccion/prisma-transaccional.service';
 
 import {
@@ -35,13 +40,20 @@ const SELECT = {
   activa: true,
   creadoEn: true,
   actualizadoEn: true,
+  padre: { select: { id: true, nombre: true } },
+  _count: { select: { hijas: true, productos: true } },
 } satisfies Prisma.CategoriaSelect;
 
 const aDetalle = (
   f: Prisma.CategoriaGetPayload<{ select: typeof SELECT }>,
-): CategoriaDetalle => ({
-  ...f,
-});
+): CategoriaDetalle => {
+  const { _count, ...base } = f;
+  return {
+    ...base,
+    totalHijas: _count.hijas,
+    totalProductos: _count.productos,
+  };
+};
 
 @Injectable()
 export class CategoriaPrismaQuery implements CategoriaQueryPort {
@@ -102,14 +114,14 @@ export class CategoriaPrismaQuery implements CategoriaQueryPort {
       ...(f.activa !== null ? { activa: f.activa } : {}),
       ...(f.soloRaiz ? { padreId: null } : {}),
       ...(f.padreId !== null ? { padreId: f.padreId } : {}),
-      ...(f.search
-        ? {
-            OR: [
-              { nombre: { contains: f.search, mode: 'insensitive' } },
-              { slug: { contains: f.search, mode: 'insensitive' } },
-            ],
-          }
-        : {}),
+      AND: terminosDeBusqueda(f.search).map((t) => ({
+        OR: [
+          { nombre: contiene(t) },
+          { slug: contiene(t) },
+          { padre: { nombre: contiene(t) } },
+          ...idExacto(t),
+        ],
+      })),
     };
   }
 }

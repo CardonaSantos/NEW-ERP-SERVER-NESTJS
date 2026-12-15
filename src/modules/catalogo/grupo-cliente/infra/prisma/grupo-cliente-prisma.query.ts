@@ -6,11 +6,17 @@ import {
   crearResultadoPaginado,
   ResultadoPaginado,
 } from 'src/common/hexagonal/paginacion';
+import {
+  contiene,
+  LIMITE_OPCIONES,
+  terminosDeBusqueda,
+} from 'src/common/hexagonal/busqueda';
 import { PrismaTransaccional } from 'src/common/transaccion/prisma-transaccional.service';
 
 import {
   GrupoClienteDetalle,
   GrupoClienteFiltros,
+  GrupoClienteOpcion,
 } from '../../application/queries/grupo-cliente.read-model';
 import { GrupoClienteQueryPort } from '../../application/queries/grupo-cliente-query.port';
 import { OrdenGrupoCliente } from '../../domain/enums/orden-grupo-cliente.enum';
@@ -61,6 +67,20 @@ export class GrupoClientePrismaQuery implements GrupoClienteQueryPort {
     });
 
     return crearResultadoPaginado(filas.map(aDetalle), total, filtros);
+  }
+
+  findOpciones(search: string | null): Promise<GrupoClienteOpcion[]> {
+    return this.transaccional.cliente.grupoCliente.findMany({
+      where: {
+        activo: true,
+        AND: terminosDeBusqueda(search).map((t) => ({
+          OR: [{ nombre: contiene(t) }],
+        })),
+      },
+      orderBy: [{ nombre: 'asc' }, { id: 'asc' }],
+      take: LIMITE_OPCIONES,
+      select: { id: true, nombre: true },
+    });
   }
 
   async findDetail(id: number): Promise<GrupoClienteDetalle | null> {

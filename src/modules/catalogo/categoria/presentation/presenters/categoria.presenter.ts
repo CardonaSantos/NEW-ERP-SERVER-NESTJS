@@ -12,6 +12,9 @@ export class CategoriaPresenter {
     return {
       id: d.id,
       padreId: d.padreId,
+      padre: d.padre ? { ...d.padre } : null,
+      totalHijas: d.totalHijas,
+      totalProductos: d.totalProductos,
       nombre: d.nombre,
       slug: d.slug,
       descripcion: d.descripcion,

@@ -9,6 +9,7 @@ import { CambiarEstadoClienteUseCase } from './application/use-cases/cambiar-est
 import { ComprobarClienteDisponiblesUseCase } from './application/use-cases/comprobar-clientes-disponibles.use-case';
 import { CrearClienteUseCase } from './application/use-cases/crear-cliente.use-case';
 import { ListarClienteUseCase } from './application/use-cases/listar-clientes.use-case';
+import { ListarOpcionesClienteUseCase } from './application/use-cases/listar-opciones-cliente.use-case';
 import { ObtenerClienteUseCase } from './application/use-cases/obtener-cliente.use-case';
 import { CLIENTE_REPOSITORY } from './domain/ports/cliente-repository.port';
 import { ClientePrismaQuery } from './infra/prisma/cliente-prisma.query';
@@ -40,6 +41,7 @@ import { ClienteDocumentoController } from './presentation/http/cliente-document
     // Casos de uso
     ListarClienteUseCase,
     ObtenerClienteUseCase,
+    ListarOpcionesClienteUseCase,
     CrearClienteUseCase,
     ActualizarClienteUseCase,
     ComprobarClienteDisponiblesUseCase,

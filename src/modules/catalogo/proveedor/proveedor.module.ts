@@ -9,6 +9,7 @@ import { CambiarEstadoProveedorUseCase } from './application/use-cases/cambiar-e
 import { ComprobarProveedorDisponiblesUseCase } from './application/use-cases/comprobar-proveedores-disponibles.use-case';
 import { CrearProveedorUseCase } from './application/use-cases/crear-proveedor.use-case';
 import { ListarProveedorUseCase } from './application/use-cases/listar-proveedores.use-case';
+import { ListarOpcionesProveedorUseCase } from './application/use-cases/listar-opciones-proveedor.use-case';
 import { ObtenerProveedorUseCase } from './application/use-cases/obtener-proveedor.use-case';
 import { PROVEEDOR_REPOSITORY } from './domain/ports/proveedor-repository.port';
 import { ProveedorPrismaQuery } from './infra/prisma/proveedor-prisma.query';
@@ -35,6 +36,7 @@ import { ProveedorCuentaController } from './presentation/http/proveedor-cuenta.
     // Casos de uso
     ListarProveedorUseCase,
     ObtenerProveedorUseCase,
+    ListarOpcionesProveedorUseCase,
     CrearProveedorUseCase,
     ActualizarProveedorUseCase,
     ComprobarProveedorDisponiblesUseCase,

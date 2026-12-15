@@ -9,6 +9,7 @@ import { CambiarEstadoMarcaUseCase } from './application/use-cases/cambiar-estad
 import { ComprobarMarcaDisponiblesUseCase } from './application/use-cases/comprobar-marcas-disponibles.use-case';
 import { CrearMarcaUseCase } from './application/use-cases/crear-marca.use-case';
 import { ListarMarcaUseCase } from './application/use-cases/listar-marcas.use-case';
+import { ListarOpcionesMarcaUseCase } from './application/use-cases/listar-opciones-marca.use-case';
 import { ObtenerMarcaUseCase } from './application/use-cases/obtener-marca.use-case';
 import { MARCA_REPOSITORY } from './domain/ports/marca-repository.port';
 import { MarcaPrismaQuery } from './infra/prisma/marca-prisma.query';
@@ -23,6 +24,7 @@ import { MARCA } from './public/marca.facade.port';
     // Casos de uso
     ListarMarcaUseCase,
     ObtenerMarcaUseCase,
+    ListarOpcionesMarcaUseCase,
     CrearMarcaUseCase,
     ActualizarMarcaUseCase,
     ComprobarMarcaDisponiblesUseCase,

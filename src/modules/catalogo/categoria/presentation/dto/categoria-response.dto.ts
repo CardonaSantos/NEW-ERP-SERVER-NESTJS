@@ -1,6 +1,9 @@
 export class CategoriaResponseDto {
   id!: number;
   padreId!: number | null;
+  padre!: { id: number; nombre: string } | null;
+  totalHijas!: number;
+  totalProductos!: number;
   nombre!: string;
   slug!: string;
   descripcion!: string | null;
@@ -17,4 +20,11 @@ export class CategoriaNodoResponseDto {
   orden!: number;
   activa!: boolean;
   hijas!: CategoriaNodoResponseDto[];
+}
+
+export class CategoriaOpcionResponseDto {
+  id!: number;
+  nombre!: string;
+  ruta!: string;
+  padreId!: number | null;
 }

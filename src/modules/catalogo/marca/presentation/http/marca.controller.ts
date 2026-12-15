@@ -23,11 +23,13 @@ import {
   RespuestaPaginada,
 } from 'src/common/hexagonal/paginacion';
 
+import { OpcionesQueryDto } from '../../../opciones-query.dto';
 import { PERMISOS_CATALOGO } from '../../../catalogo.manifest';
 import { ActualizarMarcaUseCase } from '../../application/use-cases/actualizar-marca.use-case';
 import { CambiarEstadoMarcaUseCase } from '../../application/use-cases/cambiar-estado-marca.use-case';
 import { CrearMarcaUseCase } from '../../application/use-cases/crear-marca.use-case';
 import { ListarMarcaUseCase } from '../../application/use-cases/listar-marcas.use-case';
+import { ListarOpcionesMarcaUseCase } from '../../application/use-cases/listar-opciones-marca.use-case';
 import { ObtenerMarcaUseCase } from '../../application/use-cases/obtener-marca.use-case';
 import { ActualizarMarcaDto } from '../dto/actualizar-marca.dto';
 import { CrearMarcaDto } from '../dto/crear-marca.dto';
@@ -44,6 +46,7 @@ export class MarcaController {
     private readonly crearMarca: CrearMarcaUseCase,
     private readonly actualizarMarca: ActualizarMarcaUseCase,
     private readonly cambiarEstado: CambiarEstadoMarcaUseCase,
+    private readonly opciones: ListarOpcionesMarcaUseCase,
   ) {}
 
   @Get()
@@ -55,6 +58,13 @@ export class MarcaController {
       await this.listarMarca.execute(query),
       MarcaPresenter.detalle,
     );
+  }
+
+  /** Activos para un select. */
+  @Get('opciones')
+  @Requiere(PERMISOS_CATALOGO.PRODUCTO_VER)
+  listarOpciones(@Query() query: OpcionesQueryDto) {
+    return this.opciones.execute(query);
   }
 
   @Get(':marcaId')

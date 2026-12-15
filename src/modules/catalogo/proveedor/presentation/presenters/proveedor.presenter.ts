@@ -18,7 +18,12 @@ export class ProveedorPresenter {
       pais: d.pais,
       idTributarioExterno: d.idTributarioExterno,
       afiliacionIvaCodigo: d.afiliacionIvaCodigo,
+      afiliacionIva: d.afiliacionIva ? { ...d.afiliacionIva } : null,
       regimenIsrCodigo: d.regimenIsrCodigo,
+      regimenIsr: d.regimenIsr ? { ...d.regimenIsr } : null,
+      contactoPrincipal: d.contactoPrincipal
+        ? { ...d.contactoPrincipal }
+        : null,
       correo: d.correo,
       telefono: d.telefono,
       direccion: d.direccion,
@@ -33,6 +38,7 @@ export class ProveedorPresenter {
   static detalle(d: ProveedorDetalle): ProveedorDetalleResponseDto {
     return {
       ...ProveedorPresenter.resumen(d),
+      creadoPor: d.creadoPor ? { ...d.creadoPor } : null,
       contactos: d.contactos.map((x) => ({ ...x })),
       cuentas: d.cuentas.map((x) => ({ ...x })),
     };

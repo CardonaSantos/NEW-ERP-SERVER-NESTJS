@@ -6,11 +6,17 @@ import {
   crearResultadoPaginado,
   ResultadoPaginado,
 } from 'src/common/hexagonal/paginacion';
+import {
+  contiene,
+  LIMITE_OPCIONES,
+  terminosDeBusqueda,
+} from 'src/common/hexagonal/busqueda';
 import { PrismaTransaccional } from 'src/common/transaccion/prisma-transaccional.service';
 
 import {
   EtiquetaDetalle,
   EtiquetaFiltros,
+  EtiquetaOpcion,
 } from '../../application/queries/etiqueta.read-model';
 import { EtiquetaQueryPort } from '../../application/queries/etiqueta-query.port';
 import { OrdenEtiqueta } from '../../domain/enums/orden-etiqueta.enum';
@@ -59,6 +65,19 @@ export class EtiquetaPrismaQuery implements EtiquetaQueryPort {
     });
 
     return crearResultadoPaginado(filas.map(aDetalle), total, filtros);
+  }
+
+  findOpciones(search: string | null): Promise<EtiquetaOpcion[]> {
+    return this.transaccional.cliente.etiqueta.findMany({
+      where: {
+        AND: terminosDeBusqueda(search).map((t) => ({
+          OR: [{ nombre: contiene(t) }],
+        })),
+      },
+      orderBy: [{ nombre: 'asc' }, { id: 'asc' }],
+      take: LIMITE_OPCIONES,
+      select: { id: true, nombre: true },
+    });
   }
 
   async findDetail(id: number): Promise<EtiquetaDetalle | null> {

@@ -16,3 +16,9 @@ export type MarcaDetalle = {
   creadoEn: Date;
   actualizadoEn: Date;
 };
+
+/** Un elemento de un select. */
+export type MarcaOpcion = {
+  id: number;
+  nombre: string;
+};

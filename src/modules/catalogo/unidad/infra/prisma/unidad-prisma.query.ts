@@ -6,11 +6,17 @@ import {
   crearResultadoPaginado,
   ResultadoPaginado,
 } from 'src/common/hexagonal/paginacion';
+import {
+  contiene,
+  LIMITE_OPCIONES,
+  terminosDeBusqueda,
+} from 'src/common/hexagonal/busqueda';
 import { PrismaTransaccional } from 'src/common/transaccion/prisma-transaccional.service';
 
 import {
   UnidadDetalle,
   UnidadFiltros,
+  UnidadOpcion,
 } from '../../application/queries/unidad.read-model';
 import { UnidadQueryPort } from '../../application/queries/unidad-query.port';
 import { OrdenUnidad } from '../../domain/enums/orden-unidad.enum';
@@ -62,6 +68,20 @@ export class UnidadPrismaQuery implements UnidadQueryPort {
     });
 
     return crearResultadoPaginado(filas.map(aDetalle), total, filtros);
+  }
+
+  findOpciones(search: string | null): Promise<UnidadOpcion[]> {
+    return this.transaccional.cliente.unidadMedida.findMany({
+      where: {
+        activa: true,
+        AND: terminosDeBusqueda(search).map((t) => ({
+          OR: [{ codigo: contiene(t) }, { nombre: contiene(t) }],
+        })),
+      },
+      orderBy: [{ nombre: 'asc' }, { id: 'asc' }],
+      take: LIMITE_OPCIONES,
+      select: { id: true, codigo: true, nombre: true },
+    });
   }
 
   async findDetail(id: number): Promise<UnidadDetalle | null> {

@@ -24,11 +24,13 @@ import {
   RespuestaPaginada,
 } from 'src/common/hexagonal/paginacion';
 
+import { OpcionesQueryDto } from '../../../opciones-query.dto';
 import { PERMISOS_CATALOGO } from '../../../catalogo.manifest';
 import { ActualizarCategoriaUseCase } from '../../application/use-cases/actualizar-categoria.use-case';
 import { CambiarEstadoCategoriaUseCase } from '../../application/use-cases/cambiar-estado-categoria.use-case';
 import { CrearCategoriaUseCase } from '../../application/use-cases/crear-categoria.use-case';
 import { ListarCategoriaUseCase } from '../../application/use-cases/listar-categorias.use-case';
+import { ListarOpcionesCategoriaUseCase } from '../../application/use-cases/listar-opciones-categoria.use-case';
 import { ObtenerArbolCategoriasUseCase } from '../../application/use-cases/obtener-arbol-categorias.use-case';
 import { ObtenerCategoriaUseCase } from '../../application/use-cases/obtener-categoria.use-case';
 import { ActualizarCategoriaDto } from '../dto/actualizar-categoria.dto';
@@ -50,6 +52,7 @@ export class CategoriaController {
     private readonly actualizarCategoria: ActualizarCategoriaUseCase,
     private readonly cambiarEstado: CambiarEstadoCategoriaUseCase,
     private readonly obtenerArbol: ObtenerArbolCategoriasUseCase,
+    private readonly opciones: ListarOpcionesCategoriaUseCase,
   ) {}
 
   @Get()
@@ -61,6 +64,13 @@ export class CategoriaController {
       await this.listarCategoria.execute(query),
       CategoriaPresenter.detalle,
     );
+  }
+
+  /** Categorías activas para un select, con su ruta completa. */
+  @Get('opciones')
+  @Requiere(PERMISOS_CATALOGO.PRODUCTO_VER)
+  listarOpciones(@Query() query: OpcionesQueryDto) {
+    return this.opciones.execute(query);
   }
 
   /** Todas las categorías anidadas, para el selector. */

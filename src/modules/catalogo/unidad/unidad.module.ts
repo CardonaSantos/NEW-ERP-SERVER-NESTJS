@@ -9,6 +9,7 @@ import { CambiarEstadoUnidadUseCase } from './application/use-cases/cambiar-esta
 import { ComprobarUnidadDisponiblesUseCase } from './application/use-cases/comprobar-unidades-disponibles.use-case';
 import { CrearUnidadUseCase } from './application/use-cases/crear-unidad.use-case';
 import { ListarUnidadUseCase } from './application/use-cases/listar-unidades.use-case';
+import { ListarOpcionesUnidadUseCase } from './application/use-cases/listar-opciones-unidad.use-case';
 import { ObtenerUnidadUseCase } from './application/use-cases/obtener-unidad.use-case';
 import { UNIDAD_REPOSITORY } from './domain/ports/unidad-repository.port';
 import { UnidadPrismaQuery } from './infra/prisma/unidad-prisma.query';
@@ -23,6 +24,7 @@ import { UNIDAD } from './public/unidad.facade.port';
     // Casos de uso
     ListarUnidadUseCase,
     ObtenerUnidadUseCase,
+    ListarOpcionesUnidadUseCase,
     CrearUnidadUseCase,
     ActualizarUnidadUseCase,
     ComprobarUnidadDisponiblesUseCase,

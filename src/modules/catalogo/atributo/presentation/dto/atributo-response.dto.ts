@@ -1,5 +1,6 @@
 export class AtributoResponseDto {
   id!: number;
+  totalValores!: number;
   nombre!: string;
   orden!: number;
   activo!: boolean;

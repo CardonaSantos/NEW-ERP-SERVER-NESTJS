@@ -23,11 +23,13 @@ import {
   RespuestaPaginada,
 } from 'src/common/hexagonal/paginacion';
 
+import { OpcionesQueryDto } from '../../../opciones-query.dto';
 import { PERMISOS_CATALOGO } from '../../../catalogo.manifest';
 import { ActualizarGrupoClienteUseCase } from '../../application/use-cases/actualizar-grupo-cliente.use-case';
 import { CambiarEstadoGrupoClienteUseCase } from '../../application/use-cases/cambiar-estado-grupo-cliente.use-case';
 import { CrearGrupoClienteUseCase } from '../../application/use-cases/crear-grupo-cliente.use-case';
 import { ListarGrupoClienteUseCase } from '../../application/use-cases/listar-grupos-cliente.use-case';
+import { ListarOpcionesGrupoClienteUseCase } from '../../application/use-cases/listar-opciones-grupo-cliente.use-case';
 import { ObtenerGrupoClienteUseCase } from '../../application/use-cases/obtener-grupo-cliente.use-case';
 import { ActualizarGrupoClienteDto } from '../dto/actualizar-grupo-cliente.dto';
 import { CrearGrupoClienteDto } from '../dto/crear-grupo-cliente.dto';
@@ -44,6 +46,7 @@ export class GrupoClienteController {
     private readonly crearGrupoCliente: CrearGrupoClienteUseCase,
     private readonly actualizarGrupoCliente: ActualizarGrupoClienteUseCase,
     private readonly cambiarEstado: CambiarEstadoGrupoClienteUseCase,
+    private readonly opciones: ListarOpcionesGrupoClienteUseCase,
   ) {}
 
   @Get()
@@ -55,6 +58,13 @@ export class GrupoClienteController {
       await this.listarGrupoCliente.execute(query),
       GrupoClientePresenter.detalle,
     );
+  }
+
+  /** Activos para un select. */
+  @Get('opciones')
+  @Requiere(PERMISOS_CATALOGO.CLIENTE_VER)
+  listarOpciones(@Query() query: OpcionesQueryDto) {
+    return this.opciones.execute(query);
   }
 
   @Get(':grupoClienteId')

@@ -14,3 +14,9 @@ export type EtiquetaDetalle = {
   creadoEn: Date;
   actualizadoEn: Date;
 };
+
+/** Un elemento de un select. */
+export type EtiquetaOpcion = {
+  id: number;
+  nombre: string;
+};

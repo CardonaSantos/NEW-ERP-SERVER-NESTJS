@@ -3,6 +3,7 @@ import { ResultadoPaginado } from 'src/common/hexagonal/paginacion';
 import {
   AtributoDetalle,
   AtributoFiltros,
+  AtributoOpcion,
   AtributoResumen,
 } from './atributo.read-model';
 
@@ -12,6 +13,9 @@ export interface AtributoQueryPort {
   findMany(
     filtros: AtributoFiltros,
   ): Promise<ResultadoPaginado<AtributoResumen>>;
+
+  /** Atributos activos con sus valores activos, para un select. */
+  findOpciones(search: string | null): Promise<AtributoOpcion[]>;
 
   findDetail(id: number): Promise<AtributoDetalle | null>;
 

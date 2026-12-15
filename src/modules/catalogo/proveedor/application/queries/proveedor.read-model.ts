@@ -7,8 +7,18 @@ import { OrdenProveedor } from '../../domain/enums/orden-proveedor.enum';
 export type ProveedorFiltros = Paginacion & {
   search: string | null;
   activo: boolean | null;
+  esExtranjero: boolean | null;
+  afiliacionIvaCodigo: string | null;
   sortBy: OrdenProveedor;
   sortDir: DireccionOrden;
+};
+
+export type CatalogoSatLectura = { codigo: string; nombre: string };
+
+export type ContactoPrincipalLectura = {
+  nombre: string;
+  telefono: string | null;
+  correo: string | null;
 };
 
 export type ProveedorResumen = {
@@ -20,7 +30,10 @@ export type ProveedorResumen = {
   pais: string | null;
   idTributarioExterno: string | null;
   afiliacionIvaCodigo: string | null;
+  afiliacionIva: CatalogoSatLectura | null;
   regimenIsrCodigo: string | null;
+  regimenIsr: CatalogoSatLectura | null;
+  contactoPrincipal: ContactoPrincipalLectura | null;
   correo: string | null;
   telefono: string | null;
   direccion: string | null;
@@ -52,6 +65,16 @@ export type ProveedorCuentaLectura = {
 };
 
 export type ProveedorDetalle = ProveedorResumen & {
+  creadoPor: { id: number; nombre: string } | null;
   contactos: ProveedorContactoLectura[];
   cuentas: ProveedorCuentaLectura[];
+};
+
+/** Un proveedor en un select. */
+export type ProveedorOpcion = {
+  id: number;
+  nombre: string;
+  nombreComercial: string | null;
+  nit: string | null;
+  esExtranjero: boolean;
 };

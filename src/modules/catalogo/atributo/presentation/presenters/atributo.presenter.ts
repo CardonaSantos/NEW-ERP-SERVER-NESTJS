@@ -11,6 +11,7 @@ export class AtributoPresenter {
   static resumen(d: AtributoResumen): AtributoResponseDto {
     return {
       id: d.id,
+      totalValores: d.totalValores,
       nombre: d.nombre,
       orden: d.orden,
       activo: d.activo,

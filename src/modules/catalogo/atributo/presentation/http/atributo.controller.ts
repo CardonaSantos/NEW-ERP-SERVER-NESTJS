@@ -23,11 +23,13 @@ import {
   RespuestaPaginada,
 } from 'src/common/hexagonal/paginacion';
 
+import { OpcionesQueryDto } from '../../../opciones-query.dto';
 import { PERMISOS_CATALOGO } from '../../../catalogo.manifest';
 import { ActualizarAtributoUseCase } from '../../application/use-cases/actualizar-atributo.use-case';
 import { CambiarEstadoAtributoUseCase } from '../../application/use-cases/cambiar-estado-atributo.use-case';
 import { CrearAtributoUseCase } from '../../application/use-cases/crear-atributo.use-case';
 import { ListarAtributoUseCase } from '../../application/use-cases/listar-atributos.use-case';
+import { ListarOpcionesAtributoUseCase } from '../../application/use-cases/listar-opciones-atributo.use-case';
 import { ObtenerAtributoUseCase } from '../../application/use-cases/obtener-atributo.use-case';
 import { ActualizarAtributoDto } from '../dto/actualizar-atributo.dto';
 import { CrearAtributoDto } from '../dto/crear-atributo.dto';
@@ -47,6 +49,7 @@ export class AtributoController {
     private readonly crearAtributo: CrearAtributoUseCase,
     private readonly actualizarAtributo: ActualizarAtributoUseCase,
     private readonly cambiarEstado: CambiarEstadoAtributoUseCase,
+    private readonly opciones: ListarOpcionesAtributoUseCase,
   ) {}
 
   @Get()
@@ -58,6 +61,13 @@ export class AtributoController {
       await this.listarAtributo.execute(query),
       AtributoPresenter.resumen,
     );
+  }
+
+  /** Atributos con sus valores activos, para un select. */
+  @Get('opciones')
+  @Requiere(PERMISOS_CATALOGO.PRODUCTO_VER)
+  listarOpciones(@Query() query: OpcionesQueryDto) {
+    return this.opciones.execute(query);
   }
 
   @Get(':atributoId')

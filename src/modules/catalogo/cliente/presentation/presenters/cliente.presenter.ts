@@ -17,6 +17,11 @@ export class ClientePresenter {
       correo: d.correo,
       telefono: d.telefono,
       grupoClienteId: d.grupoClienteId,
+      grupo: d.grupo ? { ...d.grupo } : null,
+      documentoFiscal: d.documentoFiscal ? { ...d.documentoFiscal } : null,
+      contactoPrincipal: d.contactoPrincipal
+        ? { ...d.contactoPrincipal }
+        : null,
       esAgenteRetenedor: d.esAgenteRetenedor,
       notas: d.notas,
       activo: d.activo,
@@ -30,9 +35,14 @@ export class ClientePresenter {
   static detalle(d: ClienteDetalle): ClienteDetalleResponseDto {
     return {
       ...ClientePresenter.resumen(d),
+      creadoPor: d.creadoPor ? { ...d.creadoPor } : null,
       documentos: d.documentos.map((x) => ({ ...x })),
       contactos: d.contactos.map((x) => ({ ...x })),
-      direcciones: d.direcciones.map((x) => ({ ...x })),
+      direcciones: d.direcciones.map((x) => ({
+        ...x,
+        departamento: x.departamento ? { ...x.departamento } : null,
+        municipio: x.municipio ? { ...x.municipio } : null,
+      })),
     };
   }
 }

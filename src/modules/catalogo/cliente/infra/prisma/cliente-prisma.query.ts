@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   Prisma,
   TipoDocumentoCliente as TipoDocumentoClientePrisma,
+  TipoPersona as TipoPersonaPrisma,
 } from '@prisma/client';
 
 import {
@@ -9,11 +10,18 @@ import {
   crearResultadoPaginado,
   ResultadoPaginado,
 } from 'src/common/hexagonal/paginacion';
+import {
+  contiene,
+  idExacto,
+  LIMITE_OPCIONES,
+  terminosDeBusqueda,
+} from 'src/common/hexagonal/busqueda';
 import { PrismaTransaccional } from 'src/common/transaccion/prisma-transaccional.service';
 
 import {
   ClienteDetalle,
   ClienteFiltros,
+  ClienteOpcion,
   ClienteResumen,
 } from '../../application/queries/cliente.read-model';
 import { ClienteQueryPort } from '../../application/queries/cliente-query.port';
@@ -44,6 +52,17 @@ const SELECT = {
   creadoPorId: true,
   creadoEn: true,
   actualizadoEn: true,
+  grupo: { select: { id: true, nombre: true } },
+  documentos: {
+    where: { esFiscal: true },
+    take: 1,
+    select: { tipo: true, numero: true },
+  },
+  contactos: {
+    where: { esPrincipal: true },
+    take: 1,
+    select: { nombre: true, telefono: true, correo: true },
+  },
 } satisfies Prisma.ClienteSelect;
 
 const TIPODOC_DOMINIO: Record<
@@ -57,6 +76,7 @@ const TIPODOC_DOMINIO: Record<
 
 const SELECT_DETALLE = {
   ...SELECT,
+  creadoPor: { select: { id: true, nombre: true } },
   documentos: {
     orderBy: { id: 'asc' },
     select: { id: true, tipo: true, numero: true, esFiscal: true },
@@ -79,7 +99,9 @@ const SELECT_DETALLE = {
       alias: true,
       direccion: true,
       departamentoId: true,
+      departamento: { select: { id: true, nombre: true } },
       municipioId: true,
+      municipio: { select: { id: true, nombre: true } },
       referencia: true,
       latitud: true,
       longitud: true,
@@ -90,17 +112,42 @@ const SELECT_DETALLE = {
 
 const aResumen = (
   f: Prisma.ClienteGetPayload<{ select: typeof SELECT }>,
-): ClienteResumen => ({
-  ...f,
-  tipoPersona: TIPOPERSONA_DOMINIO[f.tipoPersona],
-});
+): ClienteResumen => {
+  const { documentos, contactos, ...base } = f;
+  return {
+    ...base,
+    tipoPersona: TIPOPERSONA_DOMINIO[f.tipoPersona],
+    documentoFiscal: documentos[0]
+      ? {
+          tipo: TIPODOC_DOMINIO[documentos[0].tipo],
+          numero: documentos[0].numero,
+        }
+      : null,
+    contactoPrincipal: contactos[0] ?? null,
+  };
+};
 
 const aDetalle = (
   f: Prisma.ClienteGetPayload<{ select: typeof SELECT_DETALLE }>,
 ): ClienteDetalle => {
-  const { documentos, contactos, direcciones, ...base } = f;
+  const { documentos, contactos, direcciones, creadoPor, ...base } = f;
+  const fiscal = documentos.find((d) => d.esFiscal);
+  const principal = contactos.find((c) => c.esPrincipal);
   return {
-    ...aResumen(base),
+    ...aResumen({
+      ...base,
+      documentos: fiscal ? [{ tipo: fiscal.tipo, numero: fiscal.numero }] : [],
+      contactos: principal
+        ? [
+            {
+              nombre: principal.nombre,
+              telefono: principal.telefono,
+              correo: principal.correo,
+            },
+          ]
+        : [],
+    }),
+    creadoPor,
     documentos: documentos.map((d) => ({
       ...d,
       tipo: TIPODOC_DOMINIO[d.tipo],
@@ -139,6 +186,29 @@ export class ClientePrismaQuery implements ClienteQueryPort {
     return crearResultadoPaginado(filas.map(aResumen), total, filtros);
   }
 
+  async findOpciones(search: string | null): Promise<ClienteOpcion[]> {
+    const filas = await this.transaccional.cliente.cliente.findMany({
+      where: { activo: true, AND: this.porTerminos(search) },
+      orderBy: [{ nombre: 'asc' }, { id: 'asc' }],
+      take: LIMITE_OPCIONES,
+      select: {
+        id: true,
+        nombre: true,
+        nombreComercial: true,
+        telefono: true,
+        documentos: {
+          where: { esFiscal: true },
+          take: 1,
+          select: { numero: true },
+        },
+      },
+    });
+    return filas.map(({ documentos, ...f }) => ({
+      ...f,
+      documentoFiscal: documentos[0]?.numero ?? null,
+    }));
+  }
+
   async findDetail(id: number): Promise<ClienteDetalle | null> {
     const fila = await this.transaccional.cliente.cliente.findUnique({
       where: { id },
@@ -153,19 +223,33 @@ export class ClientePrismaQuery implements ClienteQueryPort {
     });
   }
 
+  /** Cada palabra buscada debe aparecer en el nombre, un documento, el correo o el teléfono. */
+  private porTerminos(search: string | null): Prisma.ClienteWhereInput[] {
+    return terminosDeBusqueda(search).map((t) => ({
+      OR: [
+        { nombre: contiene(t) },
+        { nombreComercial: contiene(t) },
+        { correo: contiene(t) },
+        { telefono: contiene(t) },
+        { documentos: { some: { numero: contiene(t) } } },
+        ...idExacto(t),
+      ],
+    }));
+  }
+
   private construirWhere(f: ClienteFiltros): Prisma.ClienteWhereInput {
     return {
       ...(f.activo !== null ? { activo: f.activo } : {}),
-      ...(f.search
-        ? {
-            OR: [
-              { nombre: { contains: f.search, mode: 'insensitive' } },
-              { nombreComercial: { contains: f.search, mode: 'insensitive' } },
-              { correo: { contains: f.search, mode: 'insensitive' } },
-              { telefono: { contains: f.search, mode: 'insensitive' } },
-            ],
-          }
+      ...(f.grupoClienteId !== null
+        ? { grupoClienteId: f.grupoClienteId }
         : {}),
+      ...(f.tipoPersona !== null
+        ? { tipoPersona: f.tipoPersona as TipoPersonaPrisma }
+        : {}),
+      ...(f.esAgenteRetenedor !== null
+        ? { esAgenteRetenedor: f.esAgenteRetenedor }
+        : {}),
+      AND: this.porTerminos(f.search),
     };
   }
 }

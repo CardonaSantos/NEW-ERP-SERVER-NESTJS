@@ -23,11 +23,13 @@ import {
   RespuestaPaginada,
 } from 'src/common/hexagonal/paginacion';
 
+import { OpcionesQueryDto } from '../../../opciones-query.dto';
 import { PERMISOS_CATALOGO } from '../../../catalogo.manifest';
 import { ActualizarProveedorUseCase } from '../../application/use-cases/actualizar-proveedor.use-case';
 import { CambiarEstadoProveedorUseCase } from '../../application/use-cases/cambiar-estado-proveedor.use-case';
 import { CrearProveedorUseCase } from '../../application/use-cases/crear-proveedor.use-case';
 import { ListarProveedorUseCase } from '../../application/use-cases/listar-proveedores.use-case';
+import { ListarOpcionesProveedorUseCase } from '../../application/use-cases/listar-opciones-proveedor.use-case';
 import { ObtenerProveedorUseCase } from '../../application/use-cases/obtener-proveedor.use-case';
 import { ActualizarProveedorDto } from '../dto/actualizar-proveedor.dto';
 import { CrearProveedorDto } from '../dto/crear-proveedor.dto';
@@ -47,6 +49,7 @@ export class ProveedorController {
     private readonly crearProveedor: CrearProveedorUseCase,
     private readonly actualizarProveedor: ActualizarProveedorUseCase,
     private readonly cambiarEstado: CambiarEstadoProveedorUseCase,
+    private readonly opciones: ListarOpcionesProveedorUseCase,
   ) {}
 
   @Get()
@@ -58,6 +61,13 @@ export class ProveedorController {
       await this.listarProveedor.execute(query),
       ProveedorPresenter.resumen,
     );
+  }
+
+  /** Proveedores activos para un select. */
+  @Get('opciones')
+  @Requiere(PERMISOS_CATALOGO.PROVEEDOR_VER)
+  listarOpciones(@Query() query: OpcionesQueryDto) {
+    return this.opciones.execute(query);
   }
 
   @Get(':proveedorId')

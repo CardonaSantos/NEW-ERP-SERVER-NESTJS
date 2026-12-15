@@ -23,11 +23,13 @@ import {
   RespuestaPaginada,
 } from 'src/common/hexagonal/paginacion';
 
+import { OpcionesQueryDto } from '../../../opciones-query.dto';
 import { PERMISOS_CATALOGO } from '../../../catalogo.manifest';
 import { ActualizarClienteUseCase } from '../../application/use-cases/actualizar-cliente.use-case';
 import { CambiarEstadoClienteUseCase } from '../../application/use-cases/cambiar-estado-cliente.use-case';
 import { CrearClienteUseCase } from '../../application/use-cases/crear-cliente.use-case';
 import { ListarClienteUseCase } from '../../application/use-cases/listar-clientes.use-case';
+import { ListarOpcionesClienteUseCase } from '../../application/use-cases/listar-opciones-cliente.use-case';
 import { ObtenerClienteUseCase } from '../../application/use-cases/obtener-cliente.use-case';
 import { ActualizarClienteDto } from '../dto/actualizar-cliente.dto';
 import { CrearClienteDto } from '../dto/crear-cliente.dto';
@@ -47,6 +49,7 @@ export class ClienteController {
     private readonly crearCliente: CrearClienteUseCase,
     private readonly actualizarCliente: ActualizarClienteUseCase,
     private readonly cambiarEstado: CambiarEstadoClienteUseCase,
+    private readonly opciones: ListarOpcionesClienteUseCase,
   ) {}
 
   @Get()
@@ -58,6 +61,13 @@ export class ClienteController {
       await this.listarCliente.execute(query),
       ClientePresenter.resumen,
     );
+  }
+
+  /** Clientes activos para un select. */
+  @Get('opciones')
+  @Requiere(PERMISOS_CATALOGO.CLIENTE_VER)
+  listarOpciones(@Query() query: OpcionesQueryDto) {
+    return this.opciones.execute(query);
   }
 
   @Get(':clienteId')

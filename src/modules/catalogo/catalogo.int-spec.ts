@@ -8,6 +8,9 @@ import {
 } from './producto/domain/errors/producto-variante.errors';
 import { ProductoVariantePrismaRepository } from './producto/infra/prisma/producto-variante-prisma.repository';
 import { ProductoPrismaQuery } from './producto/infra/prisma/producto-prisma.query';
+import { ClientePrismaQuery } from './cliente/infra/prisma/cliente-prisma.query';
+import { ProveedorPrismaQuery } from './proveedor/infra/prisma/proveedor-prisma.query';
+import { CategoriaPrismaQuery } from './categoria/infra/prisma/categoria-prisma.query';
 import { CategoriaEntity } from './categoria/domain/entities/categoria.entity';
 import {
   CategoriaNombreDuplicadoError,
@@ -29,6 +32,9 @@ const prisma = new PrismaService();
 const transaccional = new PrismaTransaccional(prisma);
 const variantes = new ProductoVariantePrismaRepository(transaccional);
 const categorias = new CategoriaPrismaRepository(transaccional);
+const consultasCliente = new ClientePrismaQuery(transaccional);
+const consultasProveedor = new ProveedorPrismaQuery(transaccional);
+const consultasCategoria = new CategoriaPrismaQuery(transaccional);
 const consultasProducto = new ProductoPrismaQuery(transaccional);
 const AHORA = new Date();
 
@@ -390,6 +396,117 @@ describe('Catálogo contra Postgres', () => {
             data: { clienteId: b.id, tipo: 'NIT', numero },
           }),
         ).rejects.toThrow();
+      }));
+  });
+
+  describe('Consultas enriquecidas', () => {
+    it('el cliente trae grupo, documento fiscal, contacto principal y direcciones con su municipio', () =>
+      enTransaccion(async () => {
+        const tag = sufijo();
+        const grupo = await db().grupoCliente.create({
+          data: { nombre: `Mayoristas ${tag}` },
+        });
+        const muni = await db().municipio.findFirstOrThrow();
+        const c = await db().cliente.create({
+          data: { nombre: `Cliente ${tag}`, grupoClienteId: grupo.id },
+        });
+        const numero = digitos(9);
+        await db().clienteDocumento.create({
+          data: { clienteId: c.id, tipo: 'NIT', numero, esFiscal: true },
+        });
+        await db().clienteContacto.create({
+          data: { clienteId: c.id, nombre: 'Ana', esPrincipal: true },
+        });
+        await db().clienteDireccion.create({
+          data: {
+            clienteId: c.id,
+            direccion: 'Zona 1',
+            departamentoId: muni.departamentoId,
+            municipioId: muni.id,
+            esPrincipal: true,
+          },
+        });
+
+        const d = (await consultasCliente.findDetail(c.id))!;
+        expect(d.grupo).toEqual({ id: grupo.id, nombre: `Mayoristas ${tag}` });
+        expect(d.documentoFiscal?.numero).toBe(numero);
+        expect(d.contactoPrincipal?.nombre).toBe('Ana');
+        expect(d.direcciones[0].municipio?.nombre).toBe(muni.nombre);
+
+        const [o] = await consultasCliente.findOpciones(`cliente ${tag}`);
+        expect(o.documentoFiscal).toBe(numero);
+
+        const r = await consultasCliente.findMany({
+          page: 1,
+          limit: 10,
+          search: numero,
+          activo: null,
+          grupoClienteId: grupo.id,
+          tipoPersona: null,
+          esAgenteRetenedor: null,
+          sortBy: 'nombre',
+          sortDir: 'asc',
+        } as unknown as Parameters<typeof consultasCliente.findMany>[0]);
+        expect(r.items.map((x) => x.id)).toEqual([c.id]);
+      }));
+
+    it('el proveedor trae afiliación IVA y se filtra por extranjero', () =>
+      enTransaccion(async () => {
+        const tag = sufijo();
+        const afi = await db().afiliacionIva.findFirstOrThrow();
+        const p = await db().proveedor.create({
+          data: {
+            razonSocial: `Prov ${tag}`,
+            esExtranjero: true,
+            pais: 'US',
+            afiliacionIvaCodigo: afi.codigo,
+          },
+        });
+
+        const d = (await consultasProveedor.findDetail(p.id))!;
+        expect(d.afiliacionIva).toEqual({
+          codigo: afi.codigo,
+          nombre: afi.nombre,
+        });
+
+        const r = await consultasProveedor.findMany({
+          page: 1,
+          limit: 10,
+          search: `prov ${tag}`,
+          activo: null,
+          esExtranjero: false,
+          afiliacionIvaCodigo: null,
+          sortBy: 'razonSocial',
+          sortDir: 'asc',
+        } as unknown as Parameters<typeof consultasProveedor.findMany>[0]);
+        expect(r.items).toEqual([]);
+
+        const [o] = await consultasProveedor.findOpciones(`prov ${tag}`);
+        expect(o).toMatchObject({
+          id: p.id,
+          nombre: `Prov ${tag}`,
+          esExtranjero: true,
+        });
+      }));
+
+    it('la categoría trae su padre y los conteos', () =>
+      enTransaccion(async () => {
+        const madre = await categorias.create(
+          CategoriaEntity.create({ nombre: `Madre ${sufijo()}` }, AHORA),
+        );
+        const hija = await categorias.create(
+          CategoriaEntity.create(
+            { nombre: `Hija ${sufijo()}`, padreId: madre.id },
+            AHORA,
+          ),
+        );
+
+        const m = (await consultasCategoria.findDetail(madre.id!))!;
+        const h = (await consultasCategoria.findDetail(hija.id!))!;
+
+        expect(m.totalHijas).toBe(1);
+        expect(h.padre?.id).toBe(madre.id);
+        expect(h.totalProductos).toBe(0);
       }));
   });
 });

@@ -9,6 +9,7 @@ import { ComprobarEtiquetaDisponiblesUseCase } from './application/use-cases/com
 import { CrearEtiquetaUseCase } from './application/use-cases/crear-etiqueta.use-case';
 import { EliminarEtiquetaUseCase } from './application/use-cases/eliminar-etiqueta.use-case';
 import { ListarEtiquetaUseCase } from './application/use-cases/listar-etiquetas.use-case';
+import { ListarOpcionesEtiquetaUseCase } from './application/use-cases/listar-opciones-etiqueta.use-case';
 import { ObtenerEtiquetaUseCase } from './application/use-cases/obtener-etiqueta.use-case';
 import { ETIQUETA_REPOSITORY } from './domain/ports/etiqueta-repository.port';
 import { EtiquetaPrismaQuery } from './infra/prisma/etiqueta-prisma.query';
@@ -23,6 +24,7 @@ import { ETIQUETA } from './public/etiqueta.facade.port';
     // Casos de uso
     ListarEtiquetaUseCase,
     ObtenerEtiquetaUseCase,
+    ListarOpcionesEtiquetaUseCase,
     CrearEtiquetaUseCase,
     ActualizarEtiquetaUseCase,
     ComprobarEtiquetaDisponiblesUseCase,

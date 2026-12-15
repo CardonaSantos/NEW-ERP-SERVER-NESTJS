@@ -11,6 +11,7 @@ export type AtributoFiltros = Paginacion & {
 
 export type AtributoResumen = {
   id: number;
+  totalValores: number;
   nombre: string;
   orden: number;
   activo: boolean;
@@ -28,4 +29,11 @@ export type AtributoValorLectura = {
 
 export type AtributoDetalle = AtributoResumen & {
   valores: AtributoValorLectura[];
+};
+
+/** Un atributo en un select, con sus valores activos (para armar variantes). */
+export type AtributoOpcion = {
+  id: number;
+  nombre: string;
+  valores: { id: number; valor: string; codigoColor: string | null }[];
 };
